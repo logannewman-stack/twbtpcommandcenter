@@ -1,5 +1,7 @@
 // Central place for configuration. Read lazily so scripts and tests can set values first.
 import { createHmac, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { connection, databaseUrlFromEnv } from "./db-config";
 
 export const BASE_PATH = "/lounge";
@@ -40,6 +42,16 @@ export function parseAdminEmails(value: string | undefined): TeamAdmin[] {
   return out;
 }
 
+function previewSecret(): string {
+  try {
+    const saved = readFileSync(path.join(process.cwd(), ".preview", "secret"), "utf8").trim();
+    if (saved.length >= 32) return saved;
+  } catch {
+    // no build time secret: fine for local work
+  }
+  return randomBytes(32).toString("hex");
+}
+
 function read(name: string): string | undefined {
   const v = process.env[name];
   return v === undefined || v === "" ? undefined : v;
@@ -75,8 +87,9 @@ export const env = {
     // less value to set. Setting APP_SECRET always wins.
     const service = this.supabaseServiceKey;
     if (service) return createHmac("sha256", service).update("owners-lounge app secret").digest("hex");
-    // The preview holds only sample women, so a secret made fresh for each server is enough.
-    if (this.demo) return (globalThis.__loungePreviewSecret ??= randomBytes(32).toString("hex"));
+    // The preview holds only sample women. Its secret is made at build time (scripts/preview-snapshot.ts)
+    // so every server of one deploy shares it, or else made fresh for this server.
+    if (this.demo) return (globalThis.__loungePreviewSecret ??= previewSecret());
     if (process.env.NODE_ENV === "production") throw new Error("APP_SECRET is required in production");
     return "dev-only-secret-not-for-production";
   },

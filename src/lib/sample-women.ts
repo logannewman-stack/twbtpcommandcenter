@@ -149,7 +149,7 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
   for (const w of WOMEN) {
     if (!w.scores || ["Monica", "Whitney"].includes(w.first)) continue;
     const key = opts.files
-      ? await putFile(`${SAMPLE_PREFIX}blueprints/${ids[w.first]}/blueprint.pdf`, samplePdf(`Prepared for ${w.first} ${w.last}`, titles), "application/pdf")
+      ? await putFile(`${SAMPLE_PREFIX}blueprints/${w.first.toLowerCase()}.pdf`, samplePdf(`Prepared for ${w.first} ${w.last}`, titles), "application/pdf")
       : null;
     const lowest = (["energy", "emotional", "decision", "leadership", "relationship"] as const)[w.scores.indexOf(Math.min(...w.scores))];
     await sql`
@@ -206,7 +206,7 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
     const colors = ["#8A6A3D", "#14233C", "#B98C8C", "#6F7F66", "#A8875A", "#3B4658"];
     let i = 0;
     for (const w of opts.files ? WOMEN.filter((x) => x.word) : []) {
-      const key = await putFile(`${SAMPLE_PREFIX}wall/${ids[w.first]}/sample.jpg`, await photo(colors[i++ % colors.length], `${w.first}'s board`), "image/jpeg");
+      const key = await putFile(`${SAMPLE_PREFIX}wall/${w.first.toLowerCase()}.jpg`, await photo(colors[i++ % colors.length], `${w.first}'s board`), "image/jpeg");
       const [item] = await sql<{ id: string }[]>`
         insert into wall_items (member_id, kind, photo_path, word, created_at) values (${ids[w.first]}, 'vision', ${key}, ${w.word!}, ${ago(24 * i)}) returning id`;
       for (const r of ["Jenna", "Maria", "Erin"].filter((x) => x !== w.first)) await react("wall", item.id, r, "Love this");

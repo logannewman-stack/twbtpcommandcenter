@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
     "/*": [
       "./db/migrations/*.sql",
       "./.preview/base.tar.gz",
+      "./.preview/secret",
       "./node_modules/@electric-sql/pglite/dist/*.{wasm,data}",
       "./node_modules/@electric-sql/pglite/dist/pgcrypto.tar.gz",
     ],
