@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, useTransition, type ReactNode } from "react";
 import type { DeskState } from "@/app/actions/desk";
+import { toast } from "@/components/Toaster";
 
 /**
  * A form for Leah's Desk. Submits without React's automatic reset, so nothing she typed is lost
@@ -26,6 +27,7 @@ export function DeskForm({
   const [state, dispatch, pending] = useActionState<DeskState, FormData>(async (prev, form) => {
     const result = await action(prev, form);
     if (result.ok && clearOnSave) ref.current?.reset();
+    if (result.ok) toast(result.message ?? "Saved.");
     return result;
   }, {});
   const [, start] = useTransition();

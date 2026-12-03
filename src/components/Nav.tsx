@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "./Icons";
+import { Icon, type IconName } from "./Icons";
 
-export const NAV = [
-  { href: "/", label: "Welcome" },
-  { href: "/library", label: "The Library" },
-  { href: "/blueprint", label: "My Blueprint" },
-  { href: "/table", label: "The Table" },
-  { href: "/wall", label: "The Celebration Wall" },
-  { href: "/book-club", label: "Book Club" },
-  { href: "/meet", label: "Meet the Twenty" },
+export const NAV: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Welcome", icon: "home" },
+  { href: "/library", label: "The Library", icon: "library" },
+  { href: "/blueprint", label: "My Blueprint", icon: "blueprint" },
+  { href: "/table", label: "The Table", icon: "table" },
+  { href: "/wall", label: "The Celebration Wall", icon: "wall" },
+  { href: "/book-club", label: "Book Club", icon: "book" },
+  { href: "/meet", label: "Meet the Twenty", icon: "meet" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -20,22 +20,33 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SideNav({ isAdmin }: { isAdmin: boolean }) {
+export function SideNav({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: string; label: string; icon: IconName; count?: number }[] }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Rooms" className="side-nav">
       {NAV.map((n) => (
         <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
+          <Icon name={n.icon} />
           {n.label}
         </Link>
       ))}
+      {(extra?.length || isAdmin) && <div className="side-divider" role="separator" />}
+      {extra?.map((n) => (
+        <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
+          <Icon name={n.icon} />
+          {n.label}
+          {n.count ? (
+            <span className="count" aria-label={`${n.count} new`}>
+              {n.count}
+            </span>
+          ) : null}
+        </Link>
+      ))}
       {isAdmin && (
-        <>
-          <div className="side-divider" role="separator" />
-          <Link href="/desk" aria-current={isActive(pathname, "/desk") ? "page" : undefined}>
-            Leah&apos;s Desk
-          </Link>
-        </>
+        <Link href="/desk" aria-current={isActive(pathname, "/desk") ? "page" : undefined}>
+          <Icon name="desk" />
+          Leah&apos;s Desk
+        </Link>
       )}
     </nav>
   );
@@ -50,19 +61,24 @@ export function MeLink({ children }: { children: React.ReactNode }) {
   );
 }
 
-const MORE = [
-  { href: "/wall", label: "The Celebration Wall" },
-  { href: "/book-club", label: "Book Club" },
-  { href: "/meet", label: "Meet the Twenty" },
-  { href: "/me", label: "Get to Know Me" },
+const MORE: { href: string; label: string; icon: IconName }[] = [
+  { href: "/wall", label: "The Celebration Wall", icon: "wall" },
+  { href: "/book-club", label: "Book Club", icon: "book" },
+  { href: "/meet", label: "Meet the Twenty", icon: "meet" },
+  { href: "/me", label: "Get to Know Me", icon: "me" },
 ];
 
-export function BottomBar({ isAdmin }: { isAdmin: boolean }) {
+export function BottomBar({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: string; label: string; icon: IconName; count?: number }[] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const more = isAdmin ? [...MORE, { href: "/desk", label: "Leah's Desk" }] : MORE;
+  const more: { href: string; label: string; icon: IconName; count?: number }[] = [
+    ...MORE,
+    ...(extra ?? []),
+    ...(isAdmin ? [{ href: "/desk", label: "Leah's Desk", icon: "desk" as const }] : []),
+  ];
   const moreActive = more.some((m) => isActive(pathname, m.href));
+  const moreCount = (extra ?? []).reduce((n, e) => n + (e.count ?? 0), 0);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -73,24 +89,33 @@ export function BottomBar({ isAdmin }: { isAdmin: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const items = [
-    { href: "/", label: "Welcome", icon: "home" as const },
-    { href: "/library", label: "Library", icon: "library" as const },
-    { href: "/blueprint", label: "Blueprint", icon: "blueprint" as const },
-    { href: "/table", label: "Table", icon: "table" as const },
+  const items: { href: string; label: string; icon: IconName }[] = [
+    { href: "/", label: "Welcome", icon: "home" },
+    { href: "/library", label: "Library", icon: "library" },
+    { href: "/blueprint", label: "Blueprint", icon: "blueprint" },
+    { href: "/table", label: "Table", icon: "table" },
   ];
   return (
     <>
       {open && (
-        <div className="more-sheet" id="more-sheet" ref={sheetRef}>
-          <nav aria-label="More rooms">
-            {more.map((m) => (
-              <Link key={m.href} href={m.href} aria-current={isActive(pathname, m.href) ? "page" : undefined}>
-                {m.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
+        <>
+          <div className="sheet-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div className="more-sheet" id="more-sheet" ref={sheetRef}>
+            <nav aria-label="More rooms">
+              {more.map((m) => (
+                <Link key={m.href} href={m.href} aria-current={isActive(pathname, m.href) ? "page" : undefined}>
+                  <Icon name={m.icon} />
+                  {m.label}
+                  {m.count ? (
+                    <span className="tag tag--gold" style={{ marginLeft: "auto" }}>
+                      {m.count} new
+                    </span>
+                  ) : null}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </>
       )}
       <nav className="bottom-bar" aria-label="Rooms">
         {items.map((i) => (
@@ -99,15 +124,10 @@ export function BottomBar({ isAdmin }: { isAdmin: boolean }) {
             {i.label}
           </Link>
         ))}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="more-sheet"
-          onClick={() => setOpen((o) => !o)}
-          style={moreActive && !open ? { opacity: 1, color: "var(--gold-light)" } : undefined}
-        >
+        <button type="button" aria-expanded={open} aria-controls="more-sheet" data-active={moreActive && !open} onClick={() => setOpen((o) => !o)}>
           <Icon name={open ? "close" : "more"} />
           More
+          {moreCount > 0 && !open && <span className="dot" style={{ position: "absolute", top: 10, right: "calc(50% - 16px)" }} aria-hidden="true" />}
         </button>
       </nav>
     </>

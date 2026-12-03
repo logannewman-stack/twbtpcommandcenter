@@ -21,12 +21,15 @@ export const metadata: Metadata = {
   title: { default: "The Owners' Lounge", template: "%s · The Owners' Lounge" },
   description: "The private home of The Woman Behind the Practice, 2027.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+  appleWebApp: { capable: true, title: "The Lounge", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#14233C",
+  themeColor: "#F5EFE4",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

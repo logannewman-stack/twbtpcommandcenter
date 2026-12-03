@@ -17,6 +17,7 @@ export type Member = {
   guide_dismissed: boolean;
   retake_reminder: boolean;
   invited_at: Date | null;
+  calendar_fetched_at: Date | null;
   created_at: Date;
 };
 
@@ -33,6 +34,7 @@ export type MonthRow = {
   book_author: string | null;
   bonus_book: string | null;
   leah_note: string | null;
+  replay_link: string | null;
   updated_at: Date;
 };
 

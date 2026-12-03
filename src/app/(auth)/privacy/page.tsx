@@ -15,7 +15,7 @@ export default function PrivacyPage() {
     <main className="center-page" style={{ alignItems: "flex-start" }}>
       <article className="stack" style={{ width: "100%", maxWidth: 680 }}>
         <header className="page-head">
-          <p className="label">The Owners&apos; Lounge</p>
+          <p className="label">The Owners&rsquo; Lounge</p>
           <h1 className="page-title">Your privacy, in plain words.</h1>
           <p className="page-lede">You&apos;ll share real things here. This is what we keep, who sees it, and how to have it removed.</p>
         </header>
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
         <section className="card stack-sm">
           <h2 className="card-title">How we keep it safe</h2>
           <ul className="stack-sm" style={{ margin: 0, paddingLeft: 20 }}>
-            <li>The Owners&apos; Lounge is private. Nothing inside shows up in search engines, and every page asks you to sign in.</li>
+            <li>The Owners&rsquo; Lounge is private. Nothing inside shows up in search engines, and every page asks you to sign in.</li>
             <li>Blueprints and photos open through links that expire, never public addresses.</li>
             <li>You sign in with a link we email you. There are no passwords to steal.</li>
             <li>Hold in My Heart stays inside the Lounge. Emails only ever say there is something new.</li>
@@ -74,7 +74,7 @@ export default function PrivacyPage() {
         </section>
 
         <p className="meta small">
-          Questions about any of this? Leah is always glad to talk. <Link href="/">Back to The Owners&apos; Lounge</Link>
+          Questions about any of this? Leah is always glad to talk. <Link href="/">Back to The Owners&rsquo; Lounge</Link>
         </p>
       </article>
     </main>

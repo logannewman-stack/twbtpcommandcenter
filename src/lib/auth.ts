@@ -5,6 +5,8 @@ import { cache } from "react";
 import { sql } from "./db";
 import { BASE_PATH, env, loungeUrl } from "./env";
 import { randomToken, sha256 } from "./crypto";
+import { phaseFor } from "./lifecycle";
+import { now } from "./time";
 import type { Member } from "./types";
 
 export const SESSION_COOKIE = "lounge_session";
@@ -87,9 +89,13 @@ export async function requireAdmin(): Promise<Member> {
   return m;
 }
 
-/** Members who have moved to alumna can look and download, but not post. */
+/**
+ * Members who have moved to alumna can look and download, but not post. When the year wraps on
+ * January 1 everyone moves there on their own, and 90 days later the Lounge becomes a download page.
+ */
 export function canWrite(m: Member): boolean {
-  return m.status === "active" || m.status === "invited" || m.role === "admin";
+  if (m.role === "admin") return true;
+  return (m.status === "active" || m.status === "invited") && phaseFor(m, now()) === "open";
 }
 
 export async function requireWriter(): Promise<Member> {

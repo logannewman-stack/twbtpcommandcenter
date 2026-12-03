@@ -6,6 +6,8 @@ import { seasonOf } from "@/lib/program";
 import { mondayOf, now, programMonth, timeAgo } from "@/lib/time";
 import type { Member } from "@/lib/types";
 import { SendNote } from "@/components/SendNote";
+import { CompassRose } from "@/components/Icons";
+import { curly } from "@/lib/typeset";
 
 export async function TableSide({ me }: { me: Member }) {
   const today = now();
@@ -19,11 +21,15 @@ export async function TableSide({ me }: { me: Member }) {
   return (
     <aside className="stack" aria-label="This week at the Table">
       {question && (
-        <section className="card card--navy" aria-labelledby="question">
+        <section className="card card--navy question-card" aria-labelledby="question">
+          <CompassRose />
           <p className="label" id="question">
             This week&apos;s question from Leah
           </p>
-          <p className="quote">{question}</p>
+          <p className="quote">{curly(question)}</p>
+          <p className="small" style={{ margin: "12px 0 0", color: "rgba(251,248,242,0.7)" }}>
+            Answer at the Table, or just sit with it this week.
+          </p>
         </section>
       )}
 
@@ -42,7 +48,7 @@ export async function TableSide({ me }: { me: Member }) {
                   <li key={n.id} className="small" style={{ borderLeft: "2px solid var(--line)", paddingLeft: 10 }}>
                     <strong style={{ color: "var(--navy)" }}>{n.from_member === me.id ? "You" : n.first_name}</strong> · {timeAgo(n.created_at, today, me.time_zone)}
                     <br />
-                    {n.body}
+                    {curly(n.body)}
                   </li>
                 ))}
               </ul>
@@ -67,13 +73,13 @@ export async function TableSide({ me }: { me: Member }) {
           Ask me about
         </p>
         {asks.length ? (
-          <ul style={{ listStyle: "none", padding: 0, margin: 0 }} className="stack-sm">
+          <ul className="ask-list">
             {asks.map((a) => (
               <li key={a.member_id}>
-                <Link href={`/meet/${a.member_id}`} style={{ fontWeight: 600 }}>
-                  {a.first_name}
+                <Link href={`/meet/${a.member_id}`}>
+                  <strong>{a.first_name}</strong>
+                  <span>{a.ask}</span>
                 </Link>
-                : {a.ask}
               </li>
             ))}
           </ul>

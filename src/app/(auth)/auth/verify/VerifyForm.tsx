@@ -21,7 +21,7 @@ export function VerifyForm({ token }: { token: string }) {
       <div className="stack-sm" role="alert">
         <h1 className="card-title">Let&apos;s get you a fresh link.</h1>
         <p>{state.error ?? "This link is missing a piece."} Sign in links work once, for 15 minutes.</p>
-        <Link className="btn btn--primary" href="/login">
+        <Link className="btn btn--primary btn--lg btn--block" href="/login">
           Email me a new link
         </Link>
       </div>
@@ -31,7 +31,8 @@ export function VerifyForm({ token }: { token: string }) {
     <form ref={formRef} action={action} className="stack-sm">
       <h1 className="card-title">Welcome in.</h1>
       <input type="hidden" name="token" value={token} />
-      <button className="btn btn--primary" type="submit" disabled={pending}>
+      <p style={{ margin: 0 }}>We&apos;re opening the door for you now.</p>
+      <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={pending}>
         {pending ? "Opening the door…" : "Come on in"}
       </button>
     </form>

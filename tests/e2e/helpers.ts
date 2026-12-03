@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 
 export const db = postgres(process.env.TEST_DATABASE_URL!, { prepare: false, max: 2 });
@@ -17,6 +17,8 @@ export async function signInLink(email: string): Promise<string> {
 export async function signIn(page: Page, email: string) {
   await page.goto(await signInLink(email));
   await page.waitForURL(/\/lounge$/);
+  // The address changes before Welcome finishes arriving; wait for the page itself, not its loading shimmer.
+  await expect(page.locator("main h1").first()).toBeVisible();
 }
 
 /** House copy rules: no dashes or hyphens (names and addresses aside), no "AI", nothing that scolds. */

@@ -10,6 +10,7 @@ export type DeskMonth = {
   session_local: string; // YYYY-MM-DDTHH:MM in Central time
   session_minutes: number;
   join_link: string;
+  replay_link: string;
   theme: string;
   theme_title: string;
   one_line: string;
@@ -61,6 +62,11 @@ export function SessionForm({ months, current }: { months: DeskMonth[]; current:
                 <span>Join link for this session</span>
                 <small>Leave it empty to use the recurring link below.</small>
                 <input type="url" name="join_link" defaultValue={d.join_link} placeholder="https://zoom.us/j/…" />
+              </label>
+              <label className="field">
+                <span>Replay link</span>
+                <small>After the session, paste the recording link. It shows on that month&apos;s tile and on Welcome.</small>
+                <input type="url" name="replay_link" defaultValue={d.replay_link} placeholder="https://zoom.us/rec/…" />
               </label>
               <div className="form-grid form-grid-2">
                 <label className="field">

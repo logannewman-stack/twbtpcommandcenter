@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { addWallItem, type WallState } from "@/app/actions/wall";
+import { Icon } from "@/components/Icons";
+import { toast } from "@/components/Toaster";
 
 type Cap = { key: string; label: string };
 
@@ -10,25 +12,24 @@ export function AddToWall({ capacities, initialKind }: { capacities: Cap[]; init
   const [kind, setKind] = useState(initialKind);
   const [state, action, pending] = useActionState<WallState, FormData>(addWallItem, {});
   useEffect(() => {
-    if (state.ok) setOpen(false);
+    if (state.ok) {
+      setOpen(false);
+      toast("Added to the Wall. Look at you.");
+    }
   }, [state]);
   useEffect(() => setKind(initialKind), [initialKind]);
   if (!open) {
     return (
       <div className="row">
         <button type="button" className="btn btn--primary" onClick={() => setOpen(true)} aria-expanded={false}>
+          <Icon name="plus" />
           Add to the Celebration Wall
         </button>
-        {state.ok && (
-          <span className="small" role="status">
-            Added. Look at you.
-          </span>
-        )}
       </div>
     );
   }
   return (
-    <form action={action} className="card stack-sm" aria-labelledby="add-title">
+    <form action={action} className="card stack-sm add-wall" aria-labelledby="add-title">
       <h2 className="card-title" id="add-title" style={{ fontSize: 24 }}>
         What would you like to add?
       </h2>

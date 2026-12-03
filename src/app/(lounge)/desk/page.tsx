@@ -5,6 +5,8 @@ import { sql } from "@/lib/db";
 import { getMonths, getSetting } from "@/lib/data/program-data";
 import { buildFridaySummary } from "@/lib/data/summary";
 import { listPosts } from "@/lib/data/table";
+import { privateLineUnread } from "@/lib/data/private-line";
+import { Icon } from "@/components/Icons";
 import { fridaySummaryEmail } from "@/lib/email/templates";
 import type { LibraryItem } from "@/lib/library";
 import { CAPACITIES, LEVELS, LIBRARY_GROUPS, MONTH_NAMES, PAYMENT_PLANS, SEASON_NAMES, levelLabel, seasonOf } from "@/lib/program";
@@ -126,6 +128,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       session_local: `${isoDate(c.year, c.month, c.day)}T${String(c.hour).padStart(2, "0")}:${String(c.minute).padStart(2, "0")}`,
       session_minutes: m.session_minutes,
       join_link: m.join_link ?? "",
+      replay_link: m.replay_link ?? "",
       theme: m.theme,
       theme_title: m.theme_title,
       one_line: m.one_line,
@@ -139,6 +142,15 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const scentRows = rows.filter((r) => r.level !== "becoming" && (r.scent_preferences || r.delivery_address));
   const scentMissing = current.filter((r) => r.level !== "becoming" && !r.scent_preferences);
 
+  // At a glance
+  const sevenDays = new Date(today.getTime() - 7 * 86_400_000);
+  const visitedThisWeek = current.filter((r) => r.last_seen_at && r.last_seen_at > sevenDays).length;
+  const invited = current.filter((r) => r.status === "invited").length;
+  const blueprintsReady = current.filter((r) => r.bp_pdf).length;
+  const unreadLines = await privateLineUnread(me);
+  const nextMonth = months.find((m) => m.session_at.getTime() + m.session_minutes * 60_000 > today.getTime());
+  const nextHasLink = Boolean(nextMonth?.join_link || defaultJoin);
+
   return (
     <div className="stack">
       <header className="page-head">
@@ -146,6 +158,45 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         <h1 className="page-title">Everything you need to care for the twenty.</h1>
         <p className="page-lede">Only you see this page.</p>
       </header>
+
+      <section className="desk-stats" aria-label="At a glance">
+        <div className="card stat-tile">
+          <span className="tile-icon" aria-hidden="true">
+            <Icon name="meet" />
+          </span>
+          <div className="big-number">{current.length}</div>
+          <div className="stat-label">{invited ? `women in the Lounge, ${invited} still invited` : "women in the Lounge"}</div>
+        </div>
+        <div className="card stat-tile">
+          <span className="tile-icon" aria-hidden="true">
+            <Icon name="home" />
+          </span>
+          <div className="big-number">{visitedThisWeek}</div>
+          <div className="stat-label">stopped by in the last seven days</div>
+        </div>
+        <div className="card stat-tile">
+          <span className="tile-icon" aria-hidden="true">
+            <Icon name="blueprint" />
+          </span>
+          <div className="big-number">
+            {blueprintsReady}
+            <small> of {current.length}</small>
+          </div>
+          <div className="stat-label">Blueprints ready</div>
+        </div>
+        <Link className={`card card--link stat-tile${unreadLines ? " stat-tile--alert" : ""}`} href="/private">
+          <span className="tile-icon" aria-hidden="true">
+            <Icon name="letter" />
+          </span>
+          <div className="big-number">{unreadLines}</div>
+          <div className="stat-label">{unreadLines === 1 ? "private note waiting for you" : "private notes waiting for you"}</div>
+        </Link>
+      </section>
+      {nextMonth && !nextHasLink && (
+        <p className="notice">
+          The {MONTH_NAMES[nextMonth.month - 1]} session has no join link yet. Add one under Set session dates and links, or set the recurring link.
+        </p>
+      )}
 
       {/* Quick actions --------------------------------------------------------------------- */}
       <section aria-labelledby="quick" className="stack-sm">
@@ -366,9 +417,21 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
                     {r.status !== "active" && <div className="meta small">{statusLabel(r.status)}</div>}
                   </td>
                   <td>{levelLabel(r.level, true)}</td>
-                  <td>{r.assessed_at ? `${formatMonthDay(r.assessed_at, tz)}${r.assessments > 1 ? ` (${r.assessments} times)` : ""}` : <span className="meta">Not yet</span>}</td>
-                  <td>{r.bp_pdf ? (r.bp_uploaded_at ? `Uploaded ${formatMonthDay(r.bp_uploaded_at, tz)}` : "Uploaded") : <span className="meta">Not yet</span>}</td>
-                  <td>{r.gtkm_filled >= GTKM_FIELDS - 2 ? "Done" : r.gtkm_filled > 0 ? `Started (${r.gtkm_filled} of ${GTKM_FIELDS})` : <span className="meta">Not yet</span>}</td>
+                  <td>
+                    <span className={`status${r.assessed_at ? " status--done" : ""}`}>
+                      {r.assessed_at ? `${formatMonthDay(r.assessed_at, tz)}${r.assessments > 1 ? ` (${r.assessments} times)` : ""}` : "Not yet"}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`status${r.bp_pdf ? " status--done" : ""}`}>
+                      {r.bp_pdf ? (r.bp_uploaded_at ? `Uploaded ${formatMonthDay(r.bp_uploaded_at, tz)}` : "Uploaded") : "Not yet"}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`status${r.gtkm_filled >= GTKM_FIELDS - 2 ? " status--done" : r.gtkm_filled > 0 ? " status--part" : ""}`}>
+                      {r.gtkm_filled >= GTKM_FIELDS - 2 ? "Done" : r.gtkm_filled > 0 ? `Started (${r.gtkm_filled} of ${GTKM_FIELDS})` : "Not yet"}
+                    </span>
+                  </td>
                   <td>{buddyOf(r.id) ?? <span className="meta">None yet</span>}</td>
                   <td>{r.last_seen_at ? timeAgo(r.last_seen_at, today, tz) : <span className="meta">Not yet</span>}</td>
                 </tr>

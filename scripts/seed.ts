@@ -303,6 +303,19 @@ async function seedSample() {
   await sql`insert into weekly_questions (week_of, body) values ('2027-02-15', 'What gave you energy this week that you didn''t expect?') on conflict do nothing`;
   await sql`update settings set value = ${sql.json("https://zoom.us/j/0000000000")} where key = 'default_join_link'`;
 
+  // January's replay, so past months show "Watch it again".
+  await sql`update months set replay_link = coalesce(replay_link, 'https://zoom.us/rec/share/sample-january') where month = 1`;
+
+  // A Concierge Year private line: a short letter exchange between Priya and Leah.
+  const [line] = await sql<{ n: number }[]>`select count(*)::int as n from private_messages where member_id = ${ids.Priya}`;
+  if (!line.n) {
+    const at = (hoursAgo: number) => new Date(clock() - hoursAgo * 3_600_000);
+    await sql`insert into private_messages (member_id, from_leah, body, created_at, read_at) values
+      (${ids.Priya}, false, ${"I had the hard conversation with my office manager on Tuesday. I used the three questions from our January session and it went so much better than I feared. Thank you for giving me words when I didn't have any."}, ${at(52)}, ${at(40)}),
+      (${ids.Priya}, true, ${"Priya, I'm so proud of you. That conversation took real courage, and you did it with care. Notice how you feel this week now that it isn't sitting on your chest. Would you like to set up a private session before our February gathering?"}, ${at(39)}, ${at(30)}),
+      (${ids.Priya}, false, ${"Yes, please. Thursday afternoons are easiest for me."}, ${at(6)}, null)`;
+  }
+
   console.log("Sample women, posts, Wall, Book Club and Buddies added. Sign in as jenna.morales@example.com or leah@example.com.");
 }
 

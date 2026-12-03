@@ -23,10 +23,12 @@ npm run db:sample                   # the program plus twenty sample women, post
 npm run dev
 ```
 
-Open http://localhost:3000/lounge and sign in as `jenna.morales@example.com` (a member) or `leah@example.com` (Leah).
+Open http://localhost:3000/lounge and sign in as `jenna.morales@example.com` (a member), `priya.shah@example.com`
+(The Concierge Year, with a private line already started) or `leah@example.com` (Leah).
 With `EMAIL_PROVIDER=console`, every email prints to the terminal, and the sign in page shows the link directly.
 
 Set `LOUNGE_TODAY=2027-02-10` in `.env.local` to see the Lounge as it looks on any day of the year. It is ignored in production.
+Try `2026-12-10` (before the first session), `2028-02-01` (the read only months) or `2028-04-15` (download only).
 
 | Command | What it does |
 | --- | --- |
@@ -53,10 +55,57 @@ src/lib/community.ts  who may see whose name: anonymous posts are masked here, o
 src/lib/meet.ts       Meet the Twenty charts (hidden until three answers)
 src/lib/buddies.ts    Becoming Buddy pairs without repeats
 src/lib/jobs.ts       Friday summary, session reminders, reply alerts
+src/lib/lifecycle.ts  the end of the year: open, read only, download only
+src/lib/typeset.ts    curly quotes for anything a woman or Leah typed
 src/lib/email/        email templates and sending (with a dedupe key per email)
-src/app/(lounge)/     the rooms: Welcome, Library, My Blueprint, the Table, the Wall, Book Club, Meet the Twenty, Get to Know Me, Leah's Desk
+src/app/(lounge)/(rooms)/  the rooms every woman visits: Welcome, Library, My Blueprint, the Table, the Wall,
+                      Book Club, Meet the Twenty, Get to Know Me (they share a soft loading shimmer)
+src/app/(lounge)/desk/     Leah's Desk
+src/app/(lounge)/private/  the Concierge Year's private line with Leah
+src/app/globals.css   the whole design system: colors, type, cards, motion
 src/app/api/          Stripe webhook, assessment results, cron
 ```
+
+Leah's Desk and the private line sit outside `(rooms)` on purpose: anyone who should not be there is turned away by the
+server before a single byte of the page is sent.
+
+## How it looks and feels
+
+- **Palette**: deep navy `#14233C`, warm gold `#A8875A` with a lighter `#D9BD86`, ivory paper, and soft blush, sage and mist
+  for accents. Every color is a variable at the top of `src/app/globals.css`.
+- **Type**: Cormorant Garamond for headings, names and Leah's words; DM Sans for everything she reads and taps.
+- **Motion**: pages rise in gently, the compass blooms, score bars grow. All of it stops for anyone who has asked her phone
+  or computer for reduced motion.
+- **Phones first**: every room is checked at 390px. On a phone the rooms sit in a bottom bar, and the Lounge can be added to
+  the home screen, where it opens full screen with its own icon.
+- **Kind feedback**: saving, posting and sharing answer with a small note at the bottom of the screen, never a page reload.
+- **Keyboard and screen reader**: a skip link, a visible focus ring on every control, labelled charts, and switches that
+  announce themselves as switches. The browser tests tab through Welcome to check.
+
+## The Concierge Year's private line
+
+Women in The Concierge Year see **Write to Leah** on Welcome and **My line to Leah** in the menu. It opens a private
+thread that only she and Leah can read. Leah has **Private lines** in her menu, with a count of unread notes (also shown on
+Leah's Desk), and answers each woman there. Each side gets one email per burst of notes, never one per message, and the
+email never includes what was written.
+
+## Session replays
+
+In Leah's Desk, each month has a **Replay link**. Once that month's session has ended, the link shows on that month's tile in
+the year strip and as "Watch January again" on Welcome.
+
+## When the year ends
+
+Nothing needs to be switched by hand.
+
+| When | What she sees |
+| --- | --- |
+| Through December 31, 2027 | Everything, as today |
+| January 1 to March 30, 2028 (midnight Central) | Read only: she can read everything and download, but not post or edit |
+| From March 31, 2028 | A single "Your year, to keep" page: her Blueprint, her notes and the Library, ready to download |
+
+Leah can still set any woman to Alumna to make her read only sooner. Leah's own access never changes. The dates live in
+`src/lib/lifecycle.ts`.
 
 ## Going live
 
@@ -174,11 +223,11 @@ What is built today, and what each answer would change:
 | Question | Built as | If decided otherwise |
 | --- | --- | --- |
 | Where the join link lives | One recurring link in Leah's Desk, with an optional link per month | Nothing to change |
-| Recorded sessions | Not built | Add a "Replays" group to the Library |
+| Recorded sessions | A replay link per month in Leah's Desk, shown on the year strip and Welcome once the session ends | Add a "Replays" group to the Library |
 | Who sees the name on an anonymous post | Leah only | Set `LEAH_SEES_ANONYMOUS_NAMES = false` |
-| Access after the year | Leah sets a woman to Alumna: she can read and download, not post | A dated switch for "download only" after 90 days |
+| Access after the year | Automatic: read only for 90 days from January 1, 2028, then download only. Leah can also set Alumna by hand | Change `READ_ONLY_DAYS` in `src/lib/lifecycle.ts` |
 | Photo size | 10 MB, resized to 2000px | One constant in `src/lib/images.ts` |
-| Concierge Access | A "My private sessions" card that emails Leah | A private thread with Leah (a small new table and page) |
+| Concierge Access | A private line: a thread only she and Leah can read, with a gentle email to the other side | Nothing to change |
 | Becoming Scent | Intake card in My Blueprint (scents she loves, delivery address), Leah sees answers in Leah's Desk | Edit the two questions |
 | Monthly cost | See below | |
 

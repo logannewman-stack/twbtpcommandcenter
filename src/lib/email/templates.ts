@@ -179,6 +179,23 @@ export function blueprintReadyEmail(p: { firstName: string }): Rendered {
   };
 }
 
+/** The Concierge private line. Names and a link only: the words stay inside the Lounge. */
+export function privateLineEmail(p: { toFirstName: string; fromName: string; toLeah: boolean; href: string }): Rendered {
+  const body = p.toLeah
+    ? para(`${esc(p.fromName)} wrote to you on her private line in The Owners' Lounge.`)
+    : para(`Hi ${esc(p.toFirstName)}, Leah wrote back to you on your private line.`);
+  return {
+    subject: p.toLeah ? `${p.fromName} wrote on her private line` : "Leah wrote back",
+    html: layout({
+      heading: p.toLeah ? `A note from ${p.fromName}.` : "A note from Leah.",
+      bodyHtml: body,
+      button: { text: p.toLeah ? "Read and reply" : "Read it", href: p.href },
+      footerNote: "Private line messages always reach you, even in a quiet week.",
+    }),
+    text: textBlock([p.toLeah ? `${p.fromName} wrote to you on her private line.` : `Hi ${p.toFirstName}, Leah wrote back to you on your private line.`, p.href]),
+  };
+}
+
 export type FridaySummaryData = {
   firstName: string;
   monthName: string;

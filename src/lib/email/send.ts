@@ -10,7 +10,8 @@ export type EmailKind =
   | "session_reminder"
   | "reply_alert"
   | "buddy_message"
-  | "blueprint_ready";
+  | "blueprint_ready"
+  | "private_message";
 
 export type OutgoingEmail = {
   to: string;

@@ -20,6 +20,8 @@ test("nothing inside is visible before signing in", async ({ page, request }) =>
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
   await page.goto("/lounge/login");
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await page.goto("/lounge/auth/verify?token=nope");
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
 });
 
 test("a sign in link works once", async ({ page, browser }) => {
@@ -116,15 +118,51 @@ test("works with a keyboard alone", async ({ page }) => {
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#main$/);
-  // Every control we can tab to has a visible focus outline.
-  for (let i = 0; i < 12; i++) {
+  // Every control we can tab to, through to the end of the page, has a visible focus outline.
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i++) {
     await page.keyboard.press("Tab");
-    const outline = await page.evaluate(() => {
+    const focus = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;
-      if (!el || el === document.body) return "none";
+      if (!el || el === document.body) return { end: true, ok: true, name: "" };
       const s = getComputedStyle(el);
-      return s.outlineStyle === "none" || s.outlineWidth === "0px" ? `none on ${el.tagName} ${el.textContent?.trim().slice(0, 30)}` : "ok";
+      const name = `${el.tagName} ${el.textContent?.trim().slice(0, 30)}`;
+      return { end: false, ok: s.outlineStyle !== "none" && s.outlineWidth !== "0px", name };
     });
-    expect(outline).toBe("ok");
+    if (focus.end) break;
+    expect(focus.ok, `focus outline on ${focus.name}`).toBe(true);
+    seen.push(focus.name);
   }
+  expect(seen.length, seen.join(" | ")).toBeGreaterThanOrEqual(8);
+});
+
+test("the Concierge Year's private line reaches only Leah", async ({ page }) => {
+  const [priya] = await db<{ id: string; email: string }[]>`select id, email from members where first_name = 'Priya' and level = 'concierge'`;
+  const note = `A quiet note for Leah ${Date.now()}`;
+
+  // Another level does not have a line.
+  await signIn(page, JENNA);
+  await page.goto("/lounge/private");
+  await expect(page).toHaveURL(/\/lounge$/);
+  await page.context().clearCookies();
+
+  // A Concierge woman writes to Leah.
+  await signIn(page, priya.email);
+  await page.goto("/lounge/private");
+  await expect(page.getByRole("heading", { name: "Just you and Leah." })).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await page.getByLabel("Your note to Leah").fill(note);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(note)).toBeVisible();
+  await page.context().clearCookies();
+
+  // Leah sees it waiting, opens it, and it is marked read.
+  await signIn(page, LEAH);
+  await page.goto("/lounge/private");
+  await expect(page.getByText("Priya Shah").first()).toBeVisible();
+  await page.goto(`/lounge/private/${priya.id}`);
+  await expect(page.getByText(note)).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  const [row] = await db<{ read_at: Date | null }[]>`select read_at from private_messages where member_id = ${priya.id} and body = ${note}`;
+  expect(row.read_at).not.toBeNull();
 });

@@ -149,6 +149,8 @@ export async function saveMonth(_prev: DeskState, form: FormData): Promise<DeskS
   const sessionAt = zonedToUtc(+m[1], +m[2], +m[3], +m[4], +m[5], "America/Chicago");
   const link = z.string().trim().max(500).parse(form.get("join_link") ?? "");
   if (link && !/^https:\/\//.test(link)) return { error: "The join link should start with https://" };
+  const replay = z.string().trim().max(500).parse(form.get("replay_link") ?? "");
+  if (replay && !/^https:\/\//.test(replay)) return { error: "The replay link should start with https://" };
   const pages = String(form.get("blueprint_pages") ?? "")
     .split(/\r?\n/)
     .map((line) => line.match(/^(.*?)\s*\|\s*(\d+)\s*$/))
@@ -160,6 +162,7 @@ export async function saveMonth(_prev: DeskState, form: FormData): Promise<DeskS
       session_at = ${sessionAt},
       session_minutes = ${z.coerce.number().int().min(15).max(600).catch(90).parse(form.get("session_minutes"))},
       join_link = ${link || null},
+      replay_link = ${replay || null},
       theme = ${t("theme") ?? "Theme"},
       theme_title = ${t("theme_title") ?? "Theme"},
       one_line = ${t("one_line", 400) ?? ""},
