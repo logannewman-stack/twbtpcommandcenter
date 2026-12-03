@@ -1,6 +1,37 @@
 // Central place for configuration. Read lazily so scripts and tests can set values first.
+import { createHmac } from "node:crypto";
+import { connection, databaseUrlFromEnv } from "./db-config";
 
 export const BASE_PATH = "/lounge";
+
+export type TeamAdmin = { email: string; firstName: string; lastName: string };
+
+/**
+ * ADMIN_EMAIL is Leah's sign in email, optionally followed by more people who see everything,
+ * separated by commas: `leah@example.com, Logan Newman <logan@example.com>`.
+ * The first is Leah. Anyone else is named as written, or from the start of their email.
+ */
+export function parseAdminEmails(value: string | undefined): TeamAdmin[] {
+  const out: TeamAdmin[] = [];
+  for (const [i, raw] of (value ?? "").split(",").entries()) {
+    const part = raw.trim();
+    if (!part) continue;
+    const m = part.match(/^(.*?)\s*<\s*([^<>\s]+@[^<>\s]+)\s*>$/);
+    const email = (m ? m[2] : part).toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) continue;
+    let [firstName, ...rest] = (m?.[1] ?? "").trim().split(/\s+/).filter(Boolean);
+    let lastName = rest.join(" ");
+    if (!firstName) {
+      if (out.length === 0 && i === 0) [firstName, lastName] = ["Leah", "Roling"];
+      else {
+        const word = email.split("@")[0].split(/[^a-z]+/i)[0] || "Team";
+        [firstName, lastName] = [word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(), ""];
+      }
+    }
+    if (!out.some((a) => a.email === email)) out.push({ email, firstName, lastName });
+  }
+  return out;
+}
 
 function read(name: string): string | undefined {
   const v = process.env[name];
@@ -8,16 +39,42 @@ function read(name: string): string | undefined {
 }
 
 export const env = {
-  get databaseUrl() {
-    return read("DATABASE_URL") ?? "postgres://lounge:lounge@localhost:5432/owners_lounge";
+  /** The cleaned connection string and whether to encrypt (see db-config.ts). */
+  get database() {
+    return connection();
+  },
+  get hasDatabase() {
+    return Boolean(databaseUrlFromEnv());
   },
   get appUrl() {
-    return (read("APP_URL") ?? "http://localhost:3000").replace(/\/$/, "");
+    // On Vercel, the project's own address is known without being set.
+    const vercel = read("VERCEL_PROJECT_PRODUCTION_URL");
+    return (read("APP_URL") ?? (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
   },
   get appSecret() {
     const s = read("APP_SECRET");
-    if (!s && process.env.NODE_ENV === "production") throw new Error("APP_SECRET is required in production");
-    return s ?? "dev-only-secret-not-for-production";
+    if (s) return s;
+    // With Supabase connected, a secret of our own is derived from its service key, so there is one
+    // less value to set. Setting APP_SECRET always wins.
+    const service = this.supabaseServiceKey;
+    if (service) return createHmac("sha256", service).update("owners-lounge app secret").digest("hex");
+    if (process.env.NODE_ENV === "production") throw new Error("APP_SECRET is required in production");
+    return "dev-only-secret-not-for-production";
+  },
+  get hasAppSecret() {
+    return Boolean(read("APP_SECRET") || this.supabaseServiceKey);
+  },
+  /** Leah first, then anyone else who sees everything. */
+  get admins(): TeamAdmin[] {
+    return parseAdminEmails(read("ADMIN_EMAIL"));
+  },
+  /**
+   * A shared password for signing in at /lounge/auth/pass without email, for the people in
+   * ADMIN_EMAIL only. Meant for looking around before email is set up. Ignored unless it is long.
+   */
+  get previewPass(): string | undefined {
+    const p = read("PREVIEW_PASS");
+    return p && p.length >= 24 ? p : undefined;
   },
   get emailProvider(): "console" | "resend" {
     return read("EMAIL_PROVIDER") === "resend" ? "resend" : "console";
@@ -32,13 +89,16 @@ export const env = {
     return read("EMAIL_REPLY_TO");
   },
   get storageProvider(): "local" | "supabase" {
-    return read("STORAGE_PROVIDER") === "supabase" ? "supabase" : "local";
+    const set = read("STORAGE_PROVIDER");
+    if (set) return set === "supabase" ? "supabase" : "local";
+    // Connected Supabase from Vercel's Storage tab: use its storage too.
+    return this.supabaseUrl && this.supabaseServiceKey ? "supabase" : "local";
   },
   get supabaseUrl() {
-    return read("SUPABASE_URL")?.replace(/\/$/, "");
+    return (read("SUPABASE_URL") ?? read("NEXT_PUBLIC_SUPABASE_URL"))?.replace(/\/$/, "");
   },
   get supabaseServiceKey() {
-    return read("SUPABASE_SERVICE_ROLE_KEY");
+    return read("SUPABASE_SERVICE_ROLE_KEY") ?? read("SUPABASE_SECRET_KEY");
   },
   get supabaseBucket() {
     return read("SUPABASE_BUCKET") ?? "lounge-private";

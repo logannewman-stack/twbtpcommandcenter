@@ -1,0 +1,270 @@
+// Twenty sample women for previews: locally (npm run db:sample) and, before anyone is invited,
+// on the live site from Leah's Desk. Shared by the app and the seed script, so nothing here is
+// server only.
+import sharp from "sharp";
+import type { Sql } from "postgres";
+import { PROGRAM_MONTHS } from "./program";
+import { samplePdf } from "./sample-pdf";
+import { deleteFile, putFile } from "./storage";
+import { now } from "./time";
+
+/** Every sample woman's address ends here. Email is never sent to it (see email/send.ts). */
+export const SAMPLE_DOMAIN = "example.com";
+const SAMPLE_PREFIX = "sample/";
+const SAMPLE_FEB_NOTE = "You don't need more time this month. You need more of you in the time you have. Start small, and be kind to yourself while you do.";
+const SAMPLE_QUESTION = "What gave you energy this week that you didn't expect?";
+const SAMPLE_JOIN_LINK = "https://zoom.us/j/0000000000";
+const SAMPLE_REPLAY = "https://zoom.us/rec/share/sample-january";
+
+/** A sample woman is a member (never an admin) with an @example.com address. */
+const isSample = (sql: Sql) => sql`role = 'member' and lower(email) like ${"%@" + SAMPLE_DOMAIN}`;
+
+export async function sampleWomenCount(sql: Sql): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from members where ${isSample(sql)}`;
+  return n;
+}
+
+/** Women who are not samples and not the team: real members. */
+export async function realWomenCount(sql: Sql): Promise<number> {
+  const [{ n }] = await sql<{ n: number }[]>`
+    select count(*)::int as n from members where role = 'member' and lower(email) not like ${"%@" + SAMPLE_DOMAIN}`;
+  return n;
+}
+
+/** Takes away every sample woman and everything she brought, and the stand in links she set. */
+export async function removeSampleWomen(sql: Sql): Promise<number> {
+  const women = await sql<{ id: string }[]>`select id from members where ${isSample(sql)}`;
+  const ids = women.map((w) => w.id);
+  const files: string[] = [];
+  if (ids.length) {
+    for (const r of await sql<{ p: string | null }[]>`select pdf_path as p from blueprints where member_id in ${sql(ids)}`) if (r.p) files.push(r.p);
+    for (const r of await sql<{ p: string | null }[]>`select photo_path as p from wall_items where member_id in ${sql(ids)}`) if (r.p) files.push(r.p);
+    for (const r of await sql<{ p: string | null }[]>`select photo_path as p from posts where member_id in ${sql(ids)}`) if (r.p) files.push(r.p);
+  }
+  for (const r of await sql<{ p: string }[]>`select file_path as p from library_items where file_path like ${SAMPLE_PREFIX + "%"}`) files.push(r.p);
+
+  await sql.begin(async (tx) => {
+    if (ids.length) await tx`delete from members where id in ${tx(ids)}`;
+    // Reactions point at posts, replies and Wall items without a foreign key; clear any left behind.
+    await tx`delete from reactions where target_type = 'post' and target_id not in (select id from posts)`;
+    await tx`delete from reactions where target_type = 'reply' and target_id not in (select id from replies)`;
+    await tx`delete from reactions where target_type = 'wall' and target_id not in (select id from wall_items)`;
+    await tx`update library_items set file_path = null where file_path like ${SAMPLE_PREFIX + "%"}`;
+    await tx`update months set leah_note = null where leah_note = ${SAMPLE_FEB_NOTE}`;
+    await tx`update months set replay_link = null where replay_link = ${SAMPLE_REPLAY}`;
+    await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION}`;
+    await tx`update settings set value = ${tx.json("")} where key = 'default_join_link' and value = ${tx.json(SAMPLE_JOIN_LINK)}`;
+  });
+  for (const f of files) await deleteFile(f).catch(() => undefined);
+  return ids.length;
+}
+
+
+type Sample = {
+  first: string; last: string; level: "becoming" | "legacy" | "concierge"; city?: string; state?: string;
+  candy?: string; enn?: string; ask?: string; bday?: [number, number]; years?: number; kids?: number; color?: string;
+  why?: string[]; hardest?: string; scores?: [number, number, number, number, number]; seenDaysAgo?: number; word?: string;
+};
+
+const WOMEN: Sample[] = [
+  { first: "Jenna", last: "Morales", level: "legacy", city: "Des Moines", state: "IA", candy: "Snickers", enn: "3", ask: "team meetings", bday: [5, 2], years: 14, kids: 2, color: "Navy", why: ["I loved science"], hardest: "Being the boss and the mom and still feeling like I'm behind at both.", scores: [12, 14, 11, 9, 17], word: "Steady" },
+  { first: "Priya", last: "Shah", level: "concierge", city: "Austin", state: "TX", candy: "Reese's", enn: "2", ask: "hygiene schedules", bday: [7, 14], years: 11, kids: 1, color: "Blush", why: ["A dentist I admired"], hardest: "Having hard conversations with a team I care about.", scores: [15, 13, 16, 14, 18], word: "Peace" },
+  { first: "Maria", last: "Santos", level: "becoming", city: "Orlando", state: "FL", candy: "Snickers", enn: "not_sure", ask: "patient experience", bday: [3, 30], years: 9, kids: 3, color: "Sage", why: ["Helping scared patients"], hardest: "Not having someone at the practice to talk to about the hard stuff.", scores: [10, 12, 14, 13, 15], word: "Present" },
+  { first: "Tasha", last: "Williams", level: "legacy", city: "Chicago", state: "IL", candy: "Snickers", enn: "8", ask: "hiring an associate", bday: [2, 9], years: 18, kids: 2, color: "Gold", why: ["Wanted to own a business"], scores: [16, 11, 18, 12, 14], word: "Free" },
+  { first: "Rachel", last: "Kim", level: "becoming", city: "Denver", state: "CO", candy: "Reese's", enn: "1", ask: "going out of network", bday: [11, 3], years: 12, kids: 0, color: "Teal", why: ["I loved science", "Family in dentistry"], scores: [13, 15, 12, 16, 11], word: "Brave" },
+  { first: "Dana", last: "Lewis", level: "legacy", city: "Omaha", state: "NE", candy: "Reese's", enn: "7", ask: "opening a second location", bday: [2, 21], years: 21, kids: 4, color: "Navy", why: ["Wanted to own a business"], scores: [18, 16, 19, 17, 15] },
+  { first: "Erin", last: "Cole", level: "becoming", city: "Nashville", state: "TN", candy: "Dark chocolate", enn: "9", ask: "work and family", bday: [8, 17], years: 7, kids: 2, color: "Blush", why: ["Family in dentistry"], scores: [9, 10, 12, 11, 13] },
+  { first: "Kristen", last: "Brooks", level: "concierge", city: "Seattle", state: "WA", candy: "Twix", enn: "6", ask: "marketing", bday: [10, 5], years: 15, kids: 1, color: "Sage", why: ["A dentist I admired"], scores: [14, 14, 15, 13, 16], word: "Joy" },
+  { first: "Monica", last: "Reyes", level: "becoming", city: "Ames", state: "IA", candy: "Kit Kat", enn: "4", bday: [6, 12], years: 6, kids: 3, color: "Purple", why: ["I loved science"], scores: [11, 9, 13, 10, 12], seenDaysAgo: 18 },
+  { first: "Whitney", last: "Hale", level: "legacy", seenDaysAgo: 21 },
+  { first: "Carly", last: "Nguyen", level: "becoming", city: "Springfield", state: "IL", candy: "Twix", enn: "2", bday: [12, 1], years: 8, kids: 1, color: "Gold", scores: [12, 13, 10, 14, 16], seenDaysAgo: 16 },
+  { first: "Sofia", last: "Marino", level: "concierge", city: "Tampa", state: "FL", candy: "Dark chocolate", enn: "3", ask: "insurance", bday: [4, 22], years: 16, kids: 2, color: "Navy", why: ["The people"], hardest: "Carrying every decision home with me at night.", scores: [13, 12, 15, 18, 14] },
+  { first: "Lauren", last: "Bishop", level: "becoming", city: "Cedar Rapids", state: "IA", candy: "Snickers", enn: "9", bday: [9, 8], years: 5, kids: 2, color: "Teal", why: ["A dentist I admired"], scores: [14, 16, 13, 12, 17] },
+  { first: "Hannah", last: "Price", level: "legacy", city: "Houston", state: "TX", candy: "Snickers", enn: "5", ask: "systems and checklists", bday: [1, 27], years: 10, kids: 3, color: "Purple", why: ["I loved science"], scores: [16, 14, 17, 15, 13] },
+  { first: "Natalie", last: "Ford", level: "becoming", city: "Atlanta", state: "GA", candy: "Reese's", enn: "2", bday: [5, 19], years: 13, kids: 2, color: "Blush", scores: [12, 11, 12, 13, 14] },
+  { first: "Grace", last: "Turner", level: "becoming", city: "Minneapolis", state: "MN", candy: "Kit Kat", bday: [7, 4], years: 4, kids: 0, scores: [15, 15, 14, 14, 15] },
+  { first: "Olivia", last: "Grant", level: "legacy", city: "Columbus", state: "OH", candy: "Snickers", enn: "1", ask: "budgets and overhead", years: 19, kids: 2, color: "Coral", scores: [17, 13, 16, 19, 15] },
+  { first: "Megan", last: "Holt", level: "becoming", city: "Phoenix", state: "AZ", candy: "Dark chocolate", enn: "6", bday: [3, 3], years: 9, kids: 1, scores: [10, 13, 11, 12, 14] },
+  { first: "Allison", last: "Park", level: "becoming", city: "Buffalo", state: "NY", candy: "Reese's", enn: "3", years: 12, kids: 2, color: "Sage" },
+  { first: "Beth", last: "Rowan", level: "becoming" },
+];
+
+const ZONES: Record<string, string> = { FL: "America/New_York", GA: "America/New_York", OH: "America/New_York", NY: "America/New_York", TN: "America/Chicago", CO: "America/Denver", AZ: "America/Phoenix", WA: "America/Los_Angeles" };
+
+async function photo(color: string, label: string): Promise<Buffer> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1100"><rect width="100%" height="100%" fill="${color}"/>
+    <rect x="60" y="60" width="780" height="980" fill="none" stroke="#FBF8F2" stroke-width="4"/>
+    <text x="450" y="560" font-family="Georgia" font-size="64" fill="#FBF8F2" text-anchor="middle">${label}</text></svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 80 }).toBuffer();
+}
+
+/** Sample activity is dated relative to today (or LOUNGE_TODAY locally), so it always looks lived in. */
+const clock = () => now().getTime();
+
+/**
+ * Fills the Lounge with twenty sample women, their posts, Wall, Book Club, Buddies and a private
+ * line, so the Lounge can be seen lived in before anyone is invited. Every sample woman has an
+ * @example.com address, which never receives email, and removeSampleWomen takes all of it away.
+ * With `files: false` (no file storage yet) it leaves out the PDFs and photos.
+ */
+export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promise<string> {
+  const ids: Record<string, string> = {};
+
+  for (const w of WOMEN) {
+    const email = `${w.first.toLowerCase()}.${w.last.toLowerCase()}@example.com`;
+    const seen = w.seenDaysAgo !== undefined ? new Date(clock() - w.seenDaysAgo * 86_400_000) : w.first === "Beth" ? null : new Date(clock() - 2 * 86_400_000);
+    const [row] = await sql<{ id: string }[]>`
+      insert into members (honorific, first_name, last_name, email, level, status, time_zone, last_seen_at, guide_dismissed, invited_at)
+      values ('Dr.', ${w.first}, ${w.last}, ${email}, ${w.level}, ${seen ? "active" : "invited"}, ${ZONES[w.state ?? ""] ?? "America/Chicago"}, ${seen}, ${w.first !== "Jenna"}, now())
+      on conflict (lower(email)) do update set level = excluded.level
+      returning id`;
+    ids[w.first] = row.id;
+    await sql`insert into notification_settings (member_id) values (${row.id}) on conflict do nothing`;
+    if (w.city || w.candy) {
+      await sql`
+        insert into profiles (member_id, city, state, practice, birthday_month, birthday_day, years_in_dentistry, kids_count, candy,
+                              favorite_color, enneagram, why_dentistry_themes, hardest_part, ask_me_about, coffee_order, recharge)
+        values (${row.id}, ${w.city ?? null}, ${w.state ?? null}, ${w.city ? `${w.last} Family Dental` : null}, ${w.bday?.[0] ?? null}, ${w.bday?.[1] ?? null},
+                ${w.years ?? null}, ${w.kids ?? null}, ${w.candy ?? null}, ${w.color ?? null}, ${w.enn ?? null}, ${w.why ?? []},
+                ${w.hardest ?? null}, ${w.ask ?? null}, ${w.first === "Jenna" ? "Oat milk latte, extra hot" : null}, ${w.first === "Jenna" ? "A long walk with no phone" : null})
+        on conflict (member_id) do nothing`;
+    }
+    if (w.scores) {
+      const [e, em, d, l, r] = w.scores;
+      await sql`
+        insert into assessments (member_id, email, taken_at, energy, emotional, decision, leadership, relationship)
+        select ${row.id}, ${email}, '2026-11-20', ${e}, ${em}, ${d}, ${l}, ${r}
+        where not exists (select 1 from assessments where member_id = ${row.id})`;
+    }
+  }
+
+  // Blueprints for most women: a sample 65 page PDF so "Open my pages" lands on the right page.
+  const titles: string[] = Array.from({ length: 65 }, (_, i) => `Page ${i + 1}`);
+  titles[0] = "The 2027 Becoming Blueprint";
+  titles[1] = "Your Becoming Compass";
+  for (const m of PROGRAM_MONTHS) for (const p of m.blueprintPages) titles[p.page - 1] = p.title;
+  const statements: Record<string, string> = {
+    Jenna: "I am becoming a woman who leads from peace, protects her energy, and lets the people she loves see the best of her.",
+  };
+  for (const w of WOMEN) {
+    if (!w.scores || ["Monica", "Whitney"].includes(w.first)) continue;
+    const key = opts.files
+      ? await putFile(`${SAMPLE_PREFIX}blueprints/${ids[w.first]}/blueprint.pdf`, samplePdf(`Prepared for ${w.first} ${w.last}`, titles), "application/pdf")
+      : null;
+    const lowest = (["energy", "emotional", "decision", "leadership", "relationship"] as const)[w.scores.indexOf(Math.min(...w.scores))];
+    await sql`
+      insert into blueprints (member_id, pdf_path, statement, true_north, uploaded_at)
+      values (${ids[w.first]}, ${key}, ${statements[w.first] ?? "I am becoming a woman who trusts herself and makes room for her own life."}, ${lowest}, now())
+      on conflict (member_id) do nothing`;
+  }
+
+  // Library sample files
+  const items = await sql<{ slug: string; title: string; file_path: string | null; link_url: string | null }[]>`select slug, title, file_path, link_url from library_items`;
+  for (const it of opts.files ? items : []) {
+    if (it.file_path || it.link_url) continue;
+    const key = await putFile(`${SAMPLE_PREFIX}library/${it.slug}.pdf`, samplePdf(it.title, [it.title, "Sample page"]), "application/pdf");
+    await sql`update library_items set file_path = ${key} where slug = ${it.slug}`;
+  }
+
+  // The Table
+  const ago = (h: number) => new Date(clock() - h * 3_600_000);
+  const post = async (who: string, room: string, body: string, hoursAgo: number, anonymous = false) => {
+    const [p] = await sql<{ id: string }[]>`
+      insert into posts (member_id, room, body, anonymous, created_at, updated_at)
+      values (${ids[who]}, ${room}, ${body}, ${anonymous}, ${ago(hoursAgo)}, ${ago(hoursAgo)}) returning id`;
+    return p.id;
+  };
+  const reply = (postId: string, who: string, body: string, hoursAgo: number) =>
+    sql`insert into replies (post_id, member_id, body, created_at, updated_at, alerted_at) values (${postId}, ${ids[who]}, ${body}, ${ago(hoursAgo)}, ${ago(hoursAgo)}, now())`;
+  const react = (type: string, target: string, who: string, kind: string) =>
+    sql`insert into reactions (target_type, target_id, member_id, kind) values (${type}, ${target}, ${ids[who]}, ${kind}) on conflict do nothing`;
+
+  const existing = await sql`select 1 from posts limit 1`;
+  if (!existing.length) {
+    const p1 = await post("Maria", "ask", "How are you handling hygiene recall when you are short a hygienist? We have about 300 patients waiting to be scheduled.", 2);
+    await reply(p1, "Priya", "We added two Saturday blocks a month and asked our best hygienist to lead them. It cleared about 80 in six weeks.", 1.5);
+    await reply(p1, "Tasha", "Temp agency for three months while we hired. Not cheap, but it saved our recall list.", 1.2);
+    await reply(p1, "Rachel", "Texting the list in small batches helped us not get flooded all at once.", 1);
+    for (const w of ["Priya", "Tasha", "Erin"]) await react("post", p1, w, "I've been there");
+    const p2 = await post("Rachel", "ask", "What do you say in the morning huddle when the day is already behind before it starts?", 26);
+    await reply(p2, "Jenna", "I name it out loud: today is tight, here's the one thing that matters most. The team relaxes when I do.", 24);
+    for (const w of ["Maria", "Dana", "Kristen", "Hannah"]) await react("post", p2, w, "I've been there");
+    const p3 = await post("Dana", "wins", "Signed the lease on our second location today. Terrified and thrilled.", 30);
+    for (const w of ["Jenna", "Priya", "Maria", "Tasha", "Sofia"]) await react("post", p3, w, "Celebrate");
+    const p4 = await post("Kristen", "heart", "My mom has surgery Tuesday. I would love your prayers and good thoughts.", 20);
+    for (const w of ["Jenna", "Erin", "Lauren"]) await react("post", p4, w, "Holding you");
+    await post("Sofia", "heart", "Waiting on news about my dad this week. Holding it together at the office, falling apart in the car.", 8, true);
+    const p6 = await post("Priya", "pier", "Who wants to share a room in Fort Lauderdale? I'm flying in from Austin the night before.", 50);
+    for (const w of ["Jenna", "Maria"]) await react("post", p6, w, "Count me in");
+    await post("Erin", "life", "Anyone else find that the hardest part of the day is the 20 minutes after you walk in the door at home?", 70);
+    await post("Tasha", "solutions", "We switched to a four day week for the front desk with staggered shifts. Happy to share the schedule template.", 96);
+  }
+
+  // The Celebration Wall
+  const wallExisting = await sql`select 1 from wall_items limit 1`;
+  if (!wallExisting.length) {
+    const colors = ["#8A6A3D", "#14233C", "#B98C8C", "#6F7F66", "#A8875A", "#3B4658"];
+    let i = 0;
+    for (const w of opts.files ? WOMEN.filter((x) => x.word) : []) {
+      const key = await putFile(`${SAMPLE_PREFIX}wall/${ids[w.first]}/sample.jpg`, await photo(colors[i++ % colors.length], `${w.first}'s board`), "image/jpeg");
+      const [item] = await sql<{ id: string }[]>`
+        insert into wall_items (member_id, kind, photo_path, word, created_at) values (${ids[w.first]}, 'vision', ${key}, ${w.word!}, ${ago(24 * i)}) returning id`;
+      for (const r of ["Jenna", "Maria", "Erin"].filter((x) => x !== w.first)) await react("wall", item.id, r, "Love this");
+    }
+    const grat: [string, string][] = [
+      ["Erin", "A patient who hugged me after her first painless filling."],
+      ["Maria", "My hygienist who stayed late without being asked."],
+      ["Lauren", "Sunday mornings with nowhere to be."],
+      ["Jenna", "This group. Already."],
+    ];
+    for (const [who, body] of grat) await sql`insert into wall_items (member_id, kind, body) values (${ids[who]}, 'gratitude', ${body})`;
+    await sql`insert into wall_items (member_id, kind, body, capacity) values (${ids.Tasha}, 'progress', 'Left the office by 5:30 three days this week.', 'energy')`;
+    await sql`insert into wall_items (member_id, kind, body, capacity) values (${ids.Rachel}, 'progress', 'Said no to a committee I did not have room for.', 'decision')`;
+  }
+
+  // Book Club, February
+  const actions: [string, string][] = [
+    ["Maria", "Notice when I am in a catabolic moment and take one breath before I answer."],
+    ["Tasha", "Ask my team what energy they want to bring to the day in our huddle."],
+    ["Erin", "Five minutes of the breathing practice before my first patient."],
+    ["Dana", "Catch myself saying \"I have to\" and switch it to \"I get to.\""],
+  ];
+  for (const [who, a] of actions) {
+    for (const month of [1, 2]) {
+      await sql`insert into book_club (member_id, month, opted_in, one_action, share_action) values (${ids[who]}, ${month}, true, ${a}, true) on conflict do nothing`;
+    }
+  }
+  for (const who of ["Jenna", "Priya", "Rachel", "Kristen", "Sofia", "Lauren", "Hannah"]) {
+    for (const month of [1, 2]) await sql`insert into book_club (member_id, month, opted_in) values (${ids[who]}, ${month}, true) on conflict do nothing`;
+  }
+
+  // Becoming Buddies, Season One
+  const pairs = [["Jenna", "Priya"], ["Maria", "Tasha"], ["Monica", "Whitney"], ["Carly", "Dana"], ["Rachel", "Erin"], ["Kristen", "Sofia"], ["Lauren", "Hannah"], ["Natalie", "Grace"], ["Olivia", "Megan"], ["Allison", "Beth"]];
+  for (const [n, pair] of pairs.entries()) {
+    for (const who of pair) await sql`insert into buddies (season, group_no, member_id) values (1, ${n + 1}, ${ids[who]}) on conflict do nothing`;
+  }
+
+  // Leah's February note
+  await sql`update months set leah_note = coalesce(leah_note, ${SAMPLE_FEB_NOTE}) where month = 2`;
+  await sql`insert into weekly_questions (week_of, body) values ('2027-02-15', ${SAMPLE_QUESTION}) on conflict do nothing`;
+  // A stand in join link, only where Leah hasn't set her own.
+  await sql`update settings set value = ${sql.json(SAMPLE_JOIN_LINK)} where key = 'default_join_link' and value = ${sql.json("")}`;
+
+  // January's replay, so past months show "Watch it again".
+  await sql`update months set replay_link = coalesce(replay_link, ${SAMPLE_REPLAY}) where month = 1`;
+
+  // A Concierge Year private line: a short letter exchange between Priya and Leah.
+  const [line] = await sql<{ n: number }[]>`select count(*)::int as n from private_messages where member_id = ${ids.Priya}`;
+  if (!line.n) {
+    const at = (hoursAgo: number) => new Date(clock() - hoursAgo * 3_600_000);
+    await sql`insert into private_messages (member_id, from_leah, body, created_at, read_at) values
+      (${ids.Priya}, false, ${"I had the hard conversation with my office manager on Tuesday. I used the three questions from our January session and it went so much better than I feared. Thank you for giving me words when I didn't have any."}, ${at(52)}, ${at(40)}),
+      (${ids.Priya}, true, ${"Priya, I'm so proud of you. That conversation took real courage, and you did it with care. Notice how you feel this week now that it isn't sitting on your chest. Would you like to set up a private session before our February gathering?"}, ${at(39)}, ${at(30)}),
+      (${ids.Priya}, false, ${"Yes, please. Thursday afternoons are easiest for me."}, ${at(6)}, null)`;
+  }
+
+  return opts.files
+    ? "Twenty sample women are in the Lounge, with posts, the Wall, Book Club, Buddies and Blueprints."
+    : "Twenty sample women are in the Lounge. Their photos and PDFs will appear once file storage is connected.";
+}
+

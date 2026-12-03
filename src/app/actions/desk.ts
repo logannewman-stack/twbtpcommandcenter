@@ -14,6 +14,8 @@ import { blueprintReadyEmail } from "@/lib/email/templates";
 import { CAPACITY_KEYS, LIBRARY_GROUPS } from "@/lib/program";
 import { deleteFile, putFile } from "@/lib/storage";
 import { mondayOf, now, zonedToUtc } from "@/lib/time";
+import { env } from "@/lib/env";
+import { fillSampleWomen, realWomenCount, removeSampleWomen } from "@/lib/sample-women";
 
 export type DeskState = { ok?: boolean; error?: string; message?: string };
 
@@ -326,4 +328,25 @@ export async function makeBuddyPairs(season: number): Promise<DeskState> {
 export async function goToDesk() {
   await requireAdmin();
   redirect("/desk");
+}
+
+// Sample women ----------------------------------------------------------------------------------
+
+/** Fills the Lounge with sample women so Leah can see it lived in. Only before anyone real joins. */
+export async function addSampleWomen(): Promise<DeskState> {
+  await requireAdmin();
+  if ((await realWomenCount(sql)) > 0) return { error: "Sample women can only be added before anyone real is in the Lounge." };
+  // Without file storage on the live site, the samples come without their photos and PDFs.
+  const files = env.storageProvider === "supabase" || !env.isProduction;
+  const message = await fillSampleWomen(sql, { files });
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+}
+
+/** Takes the sample women and everything they brought out of the Lounge. */
+export async function clearSampleWomen(): Promise<DeskState> {
+  await requireAdmin();
+  const n = await removeSampleWomen(sql);
+  revalidatePath("/", "layout");
+  return { ok: true, message: n ? `The ${n} sample women are gone. The Lounge is ready for the real twenty.` : "There were no sample women." };
 }

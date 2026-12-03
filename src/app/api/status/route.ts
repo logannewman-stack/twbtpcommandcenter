@@ -1,107 +1,139 @@
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
+import { sampleWomenCount } from "@/lib/sample-women";
 
 // A plain checklist of what the live site still needs, for whoever is setting it up.
 // Open /lounge/api/status in a browser. It says only whether each piece is in place,
-// never a secret, an address from the database, or anything about the women.
+// never a secret, an email address, or anything about the women.
 export const dynamic = "force-dynamic";
 
-type Check = { name: string; ok: boolean; detail: string; optional?: boolean };
+type Check = { name: string; ok: boolean; detail: string; later?: boolean };
 
 function within<T>(ms: number, p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 }
 
 export async function GET() {
-  const checks: Check[] = [];
-  const hasDbUrl = Boolean(process.env.DATABASE_URL);
+  const look: Check[] = [];
+  const invite: Check[] = [];
+  const live = env.isProduction;
 
+  // To sign in and look around ---------------------------------------------------------------
   let dbOk = false;
-  if (!hasDbUrl && env.isProduction) {
-    checks.push({ name: "Database", ok: false, detail: "DATABASE_URL is not set in Vercel." });
+  let samples = 0;
+  if (!env.hasDatabase && live) {
+    look.push({ name: "Database", ok: false, detail: "Not connected. In Vercel, Storage, connect a Supabase database to this project." });
   } else {
     try {
       await within(8000, sql`select 1`);
       dbOk = true;
-      checks.push({ name: "Database", ok: true, detail: "Connected." });
+      look.push({ name: "Database", ok: true, detail: "Connected." });
     } catch {
-      checks.push({ name: "Database", ok: false, detail: "Set, but it can't be reached. Check the connection string (Supabase, Transaction pooler)." });
+      look.push({ name: "Database", ok: false, detail: "Connected in Vercel, but it can't be reached. Check the connection string." });
     }
   }
 
   if (dbOk) {
     try {
       const [{ months }] = await sql<{ months: number }[]>`select count(*)::int as months from months`;
-      checks.push({
+      look.push({
         name: "The year's program",
         ok: months === 12,
         detail: months === 12 ? "All twelve months are loaded." : "Not loaded yet. Redeploy in Vercel and it loads itself.",
       });
       const [{ admins }] = await sql<{ admins: number }[]>`select count(*)::int as admins from members where role = 'admin'`;
-      checks.push({
-        name: "Leah's account",
+      look.push({
+        name: "Leah and her team",
         ok: admins > 0,
-        detail: admins > 0 ? "Ready." : "Set ADMIN_EMAIL in Vercel to Leah's sign in email, then redeploy.",
+        detail: admins > 0 ? `${admins} ${admins === 1 ? "account sees" : "accounts see"} everything.` : "Set ADMIN_EMAIL in Vercel, then redeploy.",
       });
+      samples = await sampleWomenCount(sql);
     } catch {
-      checks.push({ name: "The year's program", ok: false, detail: "The tables aren't set up yet. Redeploy in Vercel and they set themselves up." });
+      look.push({ name: "The year's program", ok: false, detail: "The tables aren't set up yet. Redeploy in Vercel and they set themselves up." });
     }
   }
 
-  const appUrlOk = !env.isProduction || !/localhost/.test(env.appUrl);
-  checks.push({ name: "Site address", ok: appUrlOk, detail: appUrlOk ? `${env.appUrl}/lounge` : "Set APP_URL in Vercel (without /lounge)." });
-
-  const secretOk = Boolean(process.env.APP_SECRET);
-  checks.push({ name: "App secret", ok: secretOk, detail: secretOk ? "Set." : "Set APP_SECRET in Vercel to a long random string." });
+  look.push({ name: "App secret", ok: env.hasAppSecret || !live, detail: env.hasAppSecret || !live ? "Set." : "Set APP_SECRET in Vercel, or connect Supabase." });
 
   const emailOk = env.emailProvider === "resend" && Boolean(env.resendApiKey);
-  checks.push({
-    name: "Email",
-    ok: emailOk || !env.isProduction,
+  const pass = Boolean(env.previewPass);
+  look.push({
+    name: "A way to sign in",
+    ok: emailOk || pass || !live,
     detail: emailOk
-      ? "Sending through Resend."
-      : env.isProduction
-        ? "Not set up yet. Sign in links can't be sent. Set EMAIL_PROVIDER=resend and RESEND_API_KEY."
-        : "Printed to the terminal (local preview).",
+      ? "Sign in links go out by email."
+      : pass
+        ? "Preview pass is on: Leah and her team sign in at /lounge/auth/pass."
+        : live
+          ? "Set PREVIEW_PASS in Vercel to look around now, or set up email."
+          : "Sign in links appear on screen (local preview).",
   });
+  look.push({ name: "Site address", ok: true, detail: `${env.appUrl}/lounge` });
 
+  // Before inviting the women ------------------------------------------------------------------
+  invite.push({
+    name: "Email",
+    ok: emailOk || !live,
+    detail: emailOk ? "Sending through Resend." : live ? "Set EMAIL_PROVIDER=resend and RESEND_API_KEY, after adding the domain in Resend." : "Printed to the terminal (local preview).",
+  });
   const storageOk = env.storageProvider === "supabase" && Boolean(env.supabaseUrl && env.supabaseServiceKey);
-  checks.push({
+  invite.push({
     name: "Private files",
-    ok: storageOk || !env.isProduction,
-    detail: storageOk
-      ? `Supabase bucket "${env.supabaseBucket}".`
-      : env.isProduction
-        ? "Not set up yet. Set STORAGE_PROVIDER=supabase, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
-        : "Kept in .data on this computer (local preview).",
+    ok: storageOk || !live,
+    detail: storageOk ? `Supabase bucket "${env.supabaseBucket}".` : live ? "Connect Supabase in Vercel, Storage. Blueprints and photos need it." : "Kept in .data on this computer (local preview).",
   });
-
-  const cronOk = Boolean(env.cronSecret);
-  checks.push({ name: "Weekly emails", ok: cronOk, detail: cronOk ? "Scheduled." : "Set CRON_SECRET in Vercel so the Friday summary and reminders can run." });
-
-  checks.push({
+  invite.push({
+    name: "Weekly emails",
+    ok: Boolean(env.cronSecret),
+    detail: env.cronSecret ? "Scheduled." : "Set CRON_SECRET in Vercel so the Friday summary and reminders run.",
+  });
+  if (dbOk) {
+    invite.push({
+      name: "Sample women",
+      ok: samples === 0 || !live,
+      detail: samples === 0 ? "None in the Lounge." : `${samples} are still in the Lounge. Remove them in Leah's Desk before inviting anyone.`,
+    });
+  }
+  if (pass) invite.push({ name: "Preview pass", ok: !live, detail: "Still on. Delete PREVIEW_PASS in Vercel once email works." });
+  invite.push({
+    name: "Own address",
+    ok: !/vercel\.app/.test(env.appUrl),
+    later: true,
+    detail: /vercel\.app/.test(env.appUrl) ? "Not yet on thewomanbehindthepractice.com/lounge (see README, Before inviting the women)." : "Set.",
+  });
+  invite.push({
     name: "Checkout to invitation",
     ok: Boolean(env.stripeWebhookSecret),
-    optional: true,
+    later: true,
     detail: env.stripeWebhookSecret ? "Connected." : "Not connected yet. Leah can add women by hand in Leah's Desk until it is.",
   });
-  checks.push({
+  invite.push({
     name: "Capacity Assessment results",
     ok: Boolean(env.assessmentSecret),
-    optional: true,
+    later: true,
     detail: env.assessmentSecret ? "Connected." : "Not connected yet. Leah can upload Blueprints by hand meanwhile.",
   });
 
-  const ready = checks.every((c) => c.ok || c.optional);
-  const lines = [
+  const canLook = look.every((c) => c.ok);
+  const canInvite = canLook && invite.every((c) => c.ok || c.later);
+  const line = (c: Check) => `${c.ok ? "[ready]   " : c.later ? "[later]   " : "[needed]  "}${c.name}: ${c.detail}`;
+  const text = [
     "The Owners' Lounge",
-    ready ? "Ready. Leah can sign in." : "Not ready yet. Here's what's left:",
+    canInvite
+      ? "Ready. The women can be invited."
+      : canLook
+        ? "Ready to look around. A few things are left before inviting the women."
+        : "Not ready to look around yet. Here's what's left:",
     "",
-    ...checks.map((c) => `${c.ok ? "[ready]   " : c.optional ? "[later]   " : "[needed]  "}${c.name}: ${c.detail}`),
+    "To sign in and look around",
+    ...look.map(line),
     "",
-  ];
-  return new Response(lines.join("\n"), {
-    status: ready ? 200 : 503,
+    "Before inviting the women",
+    ...invite.map(line),
+    "",
+  ].join("\n");
+  return new Response(text, {
+    status: canLook ? 200 : 503,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
 }

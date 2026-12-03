@@ -2,12 +2,12 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
-import { sslFor } from "../src/lib/db-ssl";
+import { connection } from "../src/lib/db-config";
 import { loadEnv } from "./lib/load-env";
 
 loadEnv();
-const url = process.env.DATABASE_URL ?? "postgres://lounge:lounge@localhost:5432/owners_lounge";
-const sql = postgres(url, { prepare: false, ssl: sslFor(url), onnotice: () => {} });
+const { url, ssl } = connection();
+const sql = postgres(url, { prepare: false, ssl, onnotice: () => {} });
 
 async function main() {
   if (process.argv.includes("--reset")) {

@@ -4226,3 +4226,15 @@ details.card.disclosure > summary strong {
   height: 18px;
   color: var(--gold-dark);
 }
+
+/* Leah's Desk: sample women ------------------------------------------------------------------ */
+.sample-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+}
+.sample-card > div {
+  flex: 1 1 360px;
+}

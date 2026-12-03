@@ -173,3 +173,28 @@ test("the Concierge Year's private line reaches only Leah", async ({ page }) => 
   const [row] = await db<{ read_at: Date | null }[]>`select read_at from private_messages where member_id = ${priya.id} and body = ${note}`;
   expect(row.read_at).not.toBeNull();
 });
+
+test("the preview pass lets only Leah's team in, without email", async ({ page }) => {
+  const PASS = "e2e-only-preview-pass-0123456789";
+  // Each try starts on a fresh page, so an earlier answer can't be mistaken for this one.
+  const tryPass = async (email: string, pass: string) => {
+    await page.goto("/lounge/auth/pass");
+    await page.getByLabel("Your email").fill(email);
+    await page.getByLabel("Preview pass").fill(pass);
+    await page.getByRole("button", { name: "Come on in" }).click();
+  };
+  await page.goto("/lounge/auth/pass");
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  // A member, even with the right pass, is turned away; so is the team with the wrong one.
+  await tryPass("jenna.morales@example.com", PASS);
+  await expect(page.locator("form [role=alert]")).toContainText("don't match");
+  await tryPass("sam.team@example.org", "a wrong pass that is long enough to count");
+  await expect(page.locator("form [role=alert]")).toContainText("don't match");
+  // The second person in ADMIN_EMAIL gets in and sees Leah's Desk.
+  await tryPass("sam.team@example.org", PASS);
+  await expect(page).toHaveURL(/\/lounge$/);
+  await page.goto("/lounge/desk");
+  await expect(page.getByRole("heading", { name: "Everything you need to care for the twenty." })).toBeVisible();
+  await expect(page.getByText("Sample women are in the Lounge")).toBeVisible();
+});
+

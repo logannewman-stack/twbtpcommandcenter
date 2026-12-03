@@ -24,8 +24,16 @@ export type OutgoingEmail = {
   dedupeKey?: string;
 };
 
+/** Addresses at domains reserved for examples and tests, like the sample women's @example.com. */
+export function isReservedAddress(to: string): boolean {
+  return /@(example\.(com|org|net)|[^@\s]+\.(test|invalid|example))$/i.test(to.trim());
+}
+
 /** Send one email and record it. Returns false when it was skipped as a duplicate or failed. */
 export async function sendEmail(msg: OutgoingEmail): Promise<boolean> {
+  // Sample women (and any test address) live at reserved domains that must never be emailed:
+  // a send would only bounce and hurt how Leah's real emails are delivered.
+  if (env.emailProvider === "resend" && isReservedAddress(msg.to)) return false;
   const inserted = await sql<{ id: string }[]>`
     insert into email_log (member_id, kind, to_email, subject, dedupe_key)
     values (${msg.memberId ?? null}, ${msg.kind}, ${msg.to}, ${msg.subject}, ${msg.dedupeKey ?? null})

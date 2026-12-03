@@ -1,5 +1,4 @@
 import postgres from "postgres";
-import { sslFor } from "./db-ssl";
 import { env } from "./env";
 
 // One shared connection pool per server instance. On Vercel, point DATABASE_URL at the
@@ -9,10 +8,11 @@ declare global {
 }
 
 function create() {
-  return postgres(env.databaseUrl, {
+  const { url, ssl } = env.database;
+  return postgres(url, {
     max: process.env.NODE_ENV === "production" ? 5 : 10,
     prepare: false,
-    ssl: sslFor(env.databaseUrl),
+    ssl,
     idle_timeout: 20,
     transform: { undefined: null },
   });

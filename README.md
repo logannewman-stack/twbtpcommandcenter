@@ -35,7 +35,7 @@ Try `2026-12-10` (before the first session), `2028-02-01` (the read only months)
 | `npm run dev` | Local server at http://localhost:3000/lounge |
 | `npm run db:migrate` | Apply any new files in `db/migrations` |
 | `npm run db:seed` | Load the months, Library, launch copy and Leah's account. Safe to rerun; never overwrites Leah's edits |
-| `npm run db:sample` | The above plus sample women (local only) |
+| `npm run db:sample` | The above plus sample women (local only; on the live site, Leah's Desk adds and removes them) |
 | `npm run db:reset` | Wipe the local database and load the sample again. Refuses to run on Supabase or in production |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Browser tests at 390px against a production build and its own `owners_lounge_test` database |
@@ -111,50 +111,60 @@ Leah can still set any woman to Alumna to make her read only sooner. Leah's own 
 
 The site already deploys itself: the Vercel project **twbtpcommandcenter** builds every push to
 `claude/owners-lounge-build-spec-i5lopq` and puts it live at **https://twbtpcommandcenter.vercel.app/lounge**
-(the bare address forwards there). What it still needs are its accounts: a database, private file storage and email.
+(the bare address forwards there).
 
-**Where it stands at any moment:** open **https://twbtpcommandcenter.vercel.app/lounge/api/status**. It lists each piece as
-`[ready]`, `[needed]` or `[later]`, and never shows a secret.
+**Where it stands at any moment:** open **https://twbtpcommandcenter.vercel.app/lounge/api/status**. It lists what is
+`[ready]`, `[needed]` or for `[later]`, in two parts: what it takes to sign in and look around, and what is left before inviting
+the women. It never shows a secret or an email address.
 
-### 1. Database and private files (Supabase)
+### 1. Look around (about ten minutes)
 
-1. Create a Supabase project (US region, the Pro plan for daily backups).
-2. **Connect** (top of the project), **Transaction pooler**: copy the connection string and put your database password in it.
-   That is `DATABASE_URL`.
-3. **Storage**, **New bucket**: name it `lounge-private` and leave **Public** off. Never make it public.
-4. **Project Settings, API**: copy the **Project URL** (`SUPABASE_URL`) and the **service_role** secret
-   (`SUPABASE_SERVICE_ROLE_KEY`). The service role key stays in Vercel only; it never reaches a browser.
+1. **Connect a database.** In Vercel, open the project, **Storage**, **Create Database** (or **Connect Store**), choose
+   **Supabase**, and connect it to this project for **Production**. That one step gives the Lounge its database and its
+   private file storage; Vercel fills in the settings itself.
+2. **Say who sees everything.** In **Settings, Environment Variables**, for **Production**, add:
 
-You don't need to run anything against the database. Every production deploy brings it up to date by itself
-(`scripts/vercel-build.ts`): new tables, the year's program, and Leah's account from `ADMIN_EMAIL`. It never loads the sample
-women and never overwrites what Leah has edited. If that step fails, the deploy stops and the live site stays as it was.
+   | Name | Value |
+   | --- | --- |
+   | `ADMIN_EMAIL` | Leah's sign in email first, then anyone else who should see everything, separated by commas. A name can go before an address in angle brackets: `leah@example.com, Logan Newman <logan@example.org>` |
+   | `PREVIEW_PASS` | a long password, 24 characters or more, from any password generator. It lets the people in `ADMIN_EMAIL` sign in before email is set up |
+
+   Real email addresses go only here in Vercel, never in this repository: it is public.
+3. **Redeploy.** In **Deployments**, open the menu on the newest one and choose **Redeploy**. The deploy builds the tables, loads
+   the year's program, creates the private file bucket and the admin accounts. Nothing needs to be run by hand.
+4. **Check** the status page. When it says "Ready to look around", go to **https://twbtpcommandcenter.vercel.app/lounge/auth/pass**
+   and sign in with your email and the preview pass.
+5. **See it lived in.** In **Leah's Desk**, choose **Add sample women**: twenty sample women with posts, Wall photos, Book Club,
+   Buddies and Blueprints, so every room looks the way it will. They have @example.com addresses, which never get email.
+   **Remove the sample women** takes all of it out again, and the Desk offers it until you do.
+
+Every production deploy repeats step 3 safely: it only adds what is new, never loads sample women by itself, and never
+overwrites anything Leah has edited. If that step fails, the deploy stops and the live site stays as it was.
 
 The Library's PDFs: Leah adds each one in **Leah's Desk, Add to the Library** (or attaches a file to an item that is already
 there). To load them all at once from a computer instead:
-`DATABASE_URL=... STORAGE_PROVIDER=supabase SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files`
+`DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files`
 (`./library-files` holds the PDFs from the Drive folder, named as they are there; the folder is ignored by git).
 
 The app talks to the database only from the server, over an encrypted connection. Row level security is not used, so the
 browser must never get a Supabase key; none is sent.
 
-### 2. The site (Vercel)
+**Admins see everything,** including the Concierge Year's private lines, which the privacy page promises only Leah reads.
+Before real women join, decide who stays in `ADMIN_EMAIL`. Taking someone out of the list later does not demote them by itself:
+change their role in the database, or ask for a "remove from the team" button.
 
-1. In the Vercel project, **Settings, Environment Variables**, add these for **Production**:
+### 2. Before inviting the women
 
-   | Name | Value |
-   | --- | --- |
-   | `DATABASE_URL` | from Supabase, step 1.2 |
-   | `STORAGE_PROVIDER` | `supabase` |
-   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase, step 1.4 |
-   | `APP_URL` | `https://twbtpcommandcenter.vercel.app` for now (no `/lounge`); `https://thewomanbehindthepractice.com` once step 2.3 is done |
-   | `APP_SECRET`, `CRON_SECRET` | two different long random strings (`openssl rand -hex 32`, or any password generator, 40 or more characters) |
-   | `ADMIN_EMAIL` | the email Leah will sign in with |
-   | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | see step 3 |
-
-2. **Deployments**, the newest one, **Redeploy**. Then open the status page; when it says "Ready. Leah can sign in.", Leah
-   signs in at `/lounge/login` with `ADMIN_EMAIL`.
-3. To serve it at `thewomanbehindthepractice.com/lounge`, add this to the **landing page** project's `next.config` (or the same
-   in its `vercel.json`), then change `APP_URL` as above and redeploy:
+1. **Email** (step 3 below). Then delete `PREVIEW_PASS` in Vercel; everyone signs in by email from then on.
+2. **Weekly emails:** add `CRON_SECRET` (any long random string). Vercel then runs `/lounge/api/cron/hourly` every hour
+   (hourly crons need Vercel Pro). The job sends the Friday summary at 6 a.m. in each woman's own time zone, the session
+   reminder from 9 a.m. the day before, and reply alerts at most once an hour. Each email has a dedupe key, so a rerun never
+   sends twice. To run a job by hand:
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://twbtpcommandcenter.vercel.app/lounge/api/cron/friday-summary`
+3. **Remove the sample women** in Leah's Desk.
+4. **Her own address.** To serve the Lounge at `thewomanbehindthepractice.com/lounge`, add this to the **landing page**
+   project's `next.config` (or the same in its `vercel.json`), set `APP_URL=https://thewomanbehindthepractice.com` here, and
+   redeploy both:
    ```js
    async rewrites() {
      return [
@@ -164,10 +174,10 @@ browser must never get a Supabase key; none is sent.
    }
    ```
    Links between the two sites are plain `<a>` links.
-4. Crons: `vercel.json` runs `/lounge/api/cron/hourly` every hour (hourly crons need Vercel Pro). The job sends the
-   Friday summary at 6 a.m. in each woman's own time zone, the session reminder from 9 a.m. the day before, and reply alerts
-   at most once an hour. Each email has a dedupe key, so a rerun never sends twice. To run a job by hand:
-   `curl -H "Authorization: Bearer $CRON_SECRET" https://twbtpcommandcenter.vercel.app/lounge/api/cron/friday-summary`
+
+Prefer to set things up by hand instead of the Storage tab? Create a Supabase project, and set `DATABASE_URL` (Connect,
+Transaction pooler, with your password filled in), `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings, API).
+Leave out `APP_SECRET` and `STORAGE_PROVIDER` and they follow from those.
 
 On the live site, email is never printed to the logs: until Resend is set up, emails are simply not sent.
 

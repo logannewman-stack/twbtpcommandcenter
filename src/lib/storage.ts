@@ -14,10 +14,34 @@ function cleanKey(key: string): string {
   return k;
 }
 
-function supabaseHeaders(extra: Record<string, string> = {}) {
+function supabaseHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const key = env.supabaseServiceKey;
   if (!env.supabaseUrl || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for supabase storage");
-  return { Authorization: `Bearer ${key}`, apikey: key, ...extra };
+  // Supabase's newer secret keys (sb_secret_...) go in the apikey header only; the older
+  // service_role key is a token that also goes in Authorization.
+  return key.startsWith("sb_") ? { apikey: key, ...extra } : { Authorization: `Bearer ${key}`, apikey: key, ...extra };
+}
+
+/**
+ * Makes sure the private bucket exists, creating it (never public) if not. Run on every
+ * production deploy, so nobody has to create it by hand. Returns what it did, in plain words.
+ */
+export async function ensureBucket(): Promise<string> {
+  if (env.storageProvider !== "supabase") return "Files are kept locally.";
+  const bucket = env.supabaseBucket;
+  const found = await fetch(`${env.supabaseUrl}/storage/v1/bucket/${bucket}`, { headers: supabaseHeaders() });
+  if (found.ok) {
+    const info = (await found.json()) as { public?: boolean };
+    if (info.public) throw new Error(`The "${bucket}" bucket is public. Make it private in Supabase before going on.`);
+    return `Private files: the "${bucket}" bucket is ready.`;
+  }
+  const made = await fetch(`${env.supabaseUrl}/storage/v1/bucket`, {
+    method: "POST",
+    headers: supabaseHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ id: bucket, name: bucket, public: false }),
+  });
+  if (!made.ok) throw new Error(`Could not create the "${bucket}" bucket (${made.status}): ${await made.text()}`);
+  return `Private files: created the private "${bucket}" bucket.`;
 }
 
 export async function putFile(key: string, body: Buffer | Uint8Array, contentType: string): Promise<string> {

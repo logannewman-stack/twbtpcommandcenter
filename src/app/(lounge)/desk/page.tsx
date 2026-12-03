@@ -6,6 +6,7 @@ import { getMonths, getSetting } from "@/lib/data/program-data";
 import { buildFridaySummary } from "@/lib/data/summary";
 import { listPosts } from "@/lib/data/table";
 import { privateLineUnread } from "@/lib/data/private-line";
+import { realWomenCount, sampleWomenCount } from "@/lib/sample-women";
 import { Icon } from "@/components/Icons";
 import { fridaySummaryEmail } from "@/lib/email/templates";
 import type { LibraryItem } from "@/lib/library";
@@ -22,6 +23,8 @@ import {
   saveSummaryNote,
   updateMember,
   uploadBlueprint,
+  addSampleWomen,
+  clearSampleWomen,
 } from "@/app/actions/desk";
 import { DeskButton, DeskForm } from "./DeskForm";
 import { MonthNoteForm, SessionForm, type DeskMonth } from "./MonthForms";
@@ -150,6 +153,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const unreadLines = await privateLineUnread(me);
   const nextMonth = months.find((m) => m.session_at.getTime() + m.session_minutes * 60_000 > today.getTime());
   const nextHasLink = Boolean(nextMonth?.join_link || defaultJoin);
+  const samples = await sampleWomenCount(sql);
+  const realWomen = samples ? 0 : await realWomenCount(sql);
 
   return (
     <div className="stack">
@@ -192,6 +197,38 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           <div className="stat-label">{unreadLines === 1 ? "private note waiting for you" : "private notes waiting for you"}</div>
         </Link>
       </section>
+      {samples > 0 ? (
+        <section className="card card--gold sample-card" aria-labelledby="samples">
+          <div>
+            <p className="label" id="samples">
+              Sample women are in the Lounge
+            </p>
+            <p style={{ margin: 0 }}>
+              {samples} sample women are here so you can see every room lived in. They never get email. Take them out before you invite
+              anyone, and everything they posted goes with them.
+            </p>
+          </div>
+          <DeskButton
+            run={clearSampleWomen}
+            label="Remove the sample women"
+            className="btn btn--primary"
+            confirmText="Remove all the sample women and everything they posted?"
+          />
+        </section>
+      ) : realWomen === 0 ? (
+        <section className="card sample-card" aria-labelledby="samples">
+          <div>
+            <p className="label" id="samples">
+              See it lived in
+            </p>
+            <p style={{ margin: 0 }}>
+              Nobody has joined yet. Add twenty sample women, with posts, Wall photos, Book Club and Blueprints, to walk through every
+              room the way the women will. One click takes them out again.
+            </p>
+          </div>
+          <DeskButton run={addSampleWomen} label="Add sample women" className="btn btn--primary" />
+        </section>
+      ) : null}
       {nextMonth && !nextHasLink && (
         <p className="notice">
           The {MONTH_NAMES[nextMonth.month - 1]} session has no join link yet. Add one under Set session dates and links, or set the recurring link.

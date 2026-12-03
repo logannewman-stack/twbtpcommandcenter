@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { consumeLoginToken, createLoginLink, endSession, startSession } from "@/lib/auth";
+import { safeEqual, sha256 } from "@/lib/crypto";
 import { sql } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { signInEmail } from "@/lib/email/templates";
@@ -36,6 +37,28 @@ export async function completeSignIn(_prev: { error?: string }, form: FormData):
   const memberId = await consumeLoginToken(String(form.get("token") ?? ""));
   if (!memberId) return { error: "This link has already been used or has expired." };
   await startSession(memberId);
+  redirect("/");
+}
+
+/**
+ * Preview access: Leah and the people in ADMIN_EMAIL can sign in with the shared PREVIEW_PASS
+ * while email isn't set up yet. Off unless PREVIEW_PASS is set (and long). Members never can.
+ */
+export async function signInWithPreviewPass(_prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
+  const pass = env.previewPass;
+  if (!pass) return { error: "Preview access is turned off." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const given = String(form.get("pass") ?? "");
+  // Compare fixed length digests, so the check takes the same time whatever was typed.
+  const passOk = safeEqual(sha256(given), sha256(pass));
+  const listed = env.admins.some((a) => a.email === email);
+  if (!passOk || !listed) {
+    await new Promise((r) => setTimeout(r, 800));
+    return { error: "That email and preview pass don't match." };
+  }
+  const [m] = await sql<{ id: string }[]>`select id from members where lower(email) = ${email} and role = 'admin'`;
+  if (!m) return { error: "Your account isn't ready yet. Redeploy the site in Vercel so it's created, then try again." };
+  await startSession(m.id);
   redirect("/");
 }
 
