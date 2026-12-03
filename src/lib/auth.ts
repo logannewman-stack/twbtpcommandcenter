@@ -6,6 +6,7 @@ import { sql } from "./db";
 import { BASE_PATH, env, loungeUrl } from "./env";
 import { randomToken, sha256 } from "./crypto";
 import { phaseFor } from "./lifecycle";
+import { PERSONAS, PREVIEW_COOKIE, personaFor } from "./preview";
 import { now } from "./time";
 import type { Member } from "./types";
 
@@ -57,13 +58,33 @@ export async function startSession(memberId: string): Promise<void> {
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
+  if (env.demo) {
+    jar.delete({ name: PREVIEW_COOKIE, path: BASE_PATH });
+    return;
+  }
   const id = jar.get(SESSION_COOKIE)?.value;
   if (id) await sql`delete from sessions where id_hash = ${sha256(id)}`;
   jar.delete({ name: SESSION_COOKIE, path: BASE_PATH });
 }
 
+/**
+ * In preview mode nobody signs in: everyone is one of the sample women (or Leah), chosen from the
+ * preview bar and remembered in a cookie. Falls back to Leah if that woman was taken out.
+ */
+async function previewMember(): Promise<Member> {
+  const jar = await cookies();
+  const chosen = personaFor(jar.get(PREVIEW_COOKIE)?.value);
+  const emails = [chosen.email, PERSONAS[PERSONAS.length - 1].email];
+  const rows = await sql<Member[]>`
+    select * from members where lower(email) in ${sql(emails)} and status <> 'paused'
+    order by lower(email) = ${chosen.email} desc limit 1`;
+  if (!rows[0]) throw new Error("The preview's sample women are missing.");
+  return rows[0];
+}
+
 /** The signed in woman (or Leah), once per request. Paused accounts are signed out. */
 export const getCurrentMember = cache(async (): Promise<Member | null> => {
+  if (env.demo) return previewMember();
   const jar = await cookies();
   const id = jar.get(SESSION_COOKIE)?.value;
   if (!id) return null;

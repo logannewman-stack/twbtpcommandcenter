@@ -6,6 +6,7 @@ import { getMonths, getSetting } from "@/lib/data/program-data";
 import { buildFridaySummary } from "@/lib/data/summary";
 import { listPosts } from "@/lib/data/table";
 import { privateLineUnread } from "@/lib/data/private-line";
+import { env } from "@/lib/env";
 import { realWomenCount, sampleWomenCount } from "@/lib/sample-women";
 import { Icon } from "@/components/Icons";
 import { fridaySummaryEmail } from "@/lib/email/templates";
@@ -197,7 +198,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           <div className="stat-label">{unreadLines === 1 ? "private note waiting for you" : "private notes waiting for you"}</div>
         </Link>
       </section>
-      {samples > 0 ? (
+      {/* In the preview the sample women stay put, since everyone looking around shares them. */}
+      {env.demo ? null : samples > 0 ? (
         <section className="card card--gold sample-card" aria-labelledby="samples">
           <div>
             <p className="label" id="samples">

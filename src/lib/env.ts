@@ -1,8 +1,15 @@
 // Central place for configuration. Read lazily so scripts and tests can set values first.
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { connection, databaseUrlFromEnv } from "./db-config";
 
 export const BASE_PATH = "/lounge";
+
+/** The day the preview shows, unless LOUNGE_TODAY says otherwise: a full month into the year. */
+export const PREVIEW_TODAY = "2027-02-10";
+
+declare global {
+  var __loungePreviewSecret: string | undefined;
+}
 
 export type TeamAdmin = { email: string; firstName: string; lastName: string };
 
@@ -39,6 +46,16 @@ function read(name: string): string | undefined {
 }
 
 export const env = {
+  /**
+   * Preview mode: the Lounge opens to anyone, with no sign in, showing sample women from a
+   * database built into the site. It is on while no database is connected on the live site,
+   * and turns off by itself once one is. LOUNGE_DEMO=on or off overrides it.
+   */
+  get demo() {
+    const set = read("LOUNGE_DEMO");
+    if (set === "on" || set === "off") return set === "on";
+    return process.env.NODE_ENV === "production" && !this.hasDatabase;
+  },
   /** The cleaned connection string and whether to encrypt (see db-config.ts). */
   get database() {
     return connection();
@@ -58,6 +75,8 @@ export const env = {
     // less value to set. Setting APP_SECRET always wins.
     const service = this.supabaseServiceKey;
     if (service) return createHmac("sha256", service).update("owners-lounge app secret").digest("hex");
+    // The preview holds only sample women, so a secret made fresh for each server is enough.
+    if (this.demo) return (globalThis.__loungePreviewSecret ??= randomBytes(32).toString("hex"));
     if (process.env.NODE_ENV === "production") throw new Error("APP_SECRET is required in production");
     return "dev-only-secret-not-for-production";
   },
@@ -89,6 +108,7 @@ export const env = {
     return read("EMAIL_REPLY_TO");
   },
   get storageProvider(): "local" | "supabase" {
+    if (this.demo) return "local";
     const set = read("STORAGE_PROVIDER");
     if (set) return set === "supabase" ? "supabase" : "local";
     // Connected Supabase from Vercel's Storage tab: use its storage too.
@@ -113,6 +133,7 @@ export const env = {
     return read("CRON_SECRET");
   },
   get todayOverride() {
+    if (this.demo) return read("LOUNGE_TODAY") ?? PREVIEW_TODAY;
     if (process.env.NODE_ENV === "production") return undefined;
     return read("LOUNGE_TODAY");
   },

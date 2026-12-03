@@ -20,6 +20,8 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "next": "^16.5.0",
     "postgres": "^4.2.0",
     "react": "^19.3.1",

@@ -14,6 +14,7 @@ export type LoginState = { sent?: boolean; error?: string; devLink?: string };
 
 /** Always answers the same way, so nobody can learn who is a member by typing emails. */
 export async function requestSignInLink(_prev: LoginState, form: FormData): Promise<LoginState> {
+  if (env.demo) redirect("/"); // the preview has no sign in
   const parsed = z.string().trim().toLowerCase().email().safeParse(form.get("email"));
   if (!parsed.success) return { error: "Please check that email address." };
   const email = parsed.data;
@@ -46,7 +47,7 @@ export async function completeSignIn(_prev: { error?: string }, form: FormData):
  */
 export async function signInWithPreviewPass(_prev: { error?: string }, form: FormData): Promise<{ error?: string }> {
   const pass = env.previewPass;
-  if (!pass) return { error: "Preview access is turned off." };
+  if (!pass || env.demo) return { error: "Preview access is turned off." };
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const given = String(form.get("pass") ?? "");
   // Compare fixed length digests, so the check takes the same time whatever was typed.
@@ -64,5 +65,5 @@ export async function signInWithPreviewPass(_prev: { error?: string }, form: For
 
 export async function signOut() {
   await endSession();
-  redirect("/login");
+  redirect(env.demo ? "/" : "/login");
 }

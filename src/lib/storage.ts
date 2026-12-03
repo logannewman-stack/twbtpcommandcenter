@@ -1,4 +1,5 @@
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { BASE_PATH, env } from "./env";
 import { hmac, safeEqual } from "./crypto";
@@ -6,7 +7,10 @@ import { hmac, safeEqual } from "./crypto";
 // Private file storage. Files are never served from a public address: every link is signed and
 // expires. "local" is for local work only; production uses a private Supabase Storage bucket.
 
-const LOCAL_ROOT = path.join(process.cwd(), ".data", "uploads");
+// The preview keeps its sample files in the server's temporary folder, the only place it can write.
+function localRoot(): string {
+  return env.demo ? path.join(os.tmpdir(), "owners-lounge-preview", "uploads") : path.join(process.cwd(), ".data", "uploads");
+}
 
 function cleanKey(key: string): string {
   const k = key.replace(/\\/g, "/").replace(/^\/+/, "");
@@ -55,7 +59,7 @@ export async function putFile(key: string, body: Buffer | Uint8Array, contentTyp
     if (!res.ok) throw new Error(`Upload failed (${res.status}): ${await res.text()}`);
     return k;
   }
-  const full = path.join(LOCAL_ROOT, k);
+  const full = path.join(localRoot(), k);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, body);
   return k;
@@ -72,7 +76,7 @@ export async function deleteFile(key: string | null | undefined): Promise<void> 
     });
     return;
   }
-  await unlink(path.join(LOCAL_ROOT, k)).catch(() => undefined);
+  await unlink(path.join(localRoot(), k)).catch(() => undefined);
 }
 
 type SignOptions = { expiresIn?: number; download?: string };
@@ -119,7 +123,7 @@ export function verifyLocalSignature(key: string, exp: string, sig: string, dl: 
 }
 
 export async function readLocalFile(key: string): Promise<Buffer> {
-  return readFile(path.join(LOCAL_ROOT, cleanKey(key)));
+  return readFile(path.join(localRoot(), cleanKey(key)));
 }
 
 export function contentTypeFor(key: string): string {

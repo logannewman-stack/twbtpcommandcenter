@@ -346,6 +346,7 @@ export async function addSampleWomen(): Promise<DeskState> {
 /** Takes the sample women and everything they brought out of the Lounge. */
 export async function clearSampleWomen(): Promise<DeskState> {
   await requireAdmin();
+  if (env.demo) return { error: "The sample women stay in the preview, since everyone looking around shares them." };
   const n = await removeSampleWomen(sql);
   revalidatePath("/", "layout");
   return { ok: true, message: n ? `The ${n} sample women are gone. The Lounge is ready for the real twenty.` : "There were no sample women." };

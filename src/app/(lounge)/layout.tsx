@@ -1,13 +1,17 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireMember } from "@/lib/auth";
 import { nextSession } from "@/lib/data/program-data";
 import { privateLineUnread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
-import { formatDayLong, formatTimeRange, now } from "@/lib/time";
+import { env } from "@/lib/env";
+import { PERSONAS } from "@/lib/preview";
+import { formatDayLong, formatTimeRange, now, zonedParts } from "@/lib/time";
 import { fullName, initials } from "@/lib/types";
 import { Avatar } from "@/components/Avatar";
 import type { IconName } from "@/components/Icons";
 import { BottomBar, MeLink, SideNav } from "@/components/Nav";
+import { PreviewBar } from "@/components/PreviewBar";
 import { Toaster } from "@/components/Toaster";
 import { signOut } from "@/app/actions/auth";
 import { DOWNLOAD_ONLY_AT, phaseFor } from "@/lib/lifecycle";
@@ -71,6 +75,14 @@ export default async function LoungeLayout({ children }: { children: React.React
           </Link>
         </header>
         <main id="main" className="main" tabIndex={-1}>
+          {env.demo && (
+            <Suspense>
+              <PreviewBar
+                current={PERSONAS.find((p) => p.email === me.email.toLowerCase())?.key ?? ""}
+                day={`${formatDayLong(now(), me.time_zone)}, ${zonedParts(now(), me.time_zone).year}`}
+              />
+            </Suspense>
+          )}
           {phase === "read_only" && (
             <p className="notice notice--year" style={{ marginBottom: 18 }}>
               Your year has wrapped. Everything here is yours to look through and download until{" "}
@@ -81,9 +93,11 @@ export default async function LoungeLayout({ children }: { children: React.React
           <footer className="footer">
             <span>Leah Roling Coaching · The Woman Behind the Practice · 2027</span>
             <Link href="/privacy">Privacy</Link>
-            <form action={signOut}>
-              <button type="submit">Sign out</button>
-            </form>
+            {!env.demo && (
+              <form action={signOut}>
+                <button type="submit">Sign out</button>
+              </form>
+            )}
           </footer>
         </main>
       </div>

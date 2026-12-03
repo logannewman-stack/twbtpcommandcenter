@@ -41,6 +41,8 @@ export async function sendEmail(msg: OutgoingEmail): Promise<boolean> {
     returning id`;
   if (!inserted.length) return false;
   const logId = inserted[0].id;
+  // The preview shows an email as sent in Leah's Desk, but nothing leaves the site.
+  if (env.demo) return true;
 
   try {
     if (env.emailProvider === "resend") {

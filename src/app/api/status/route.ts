@@ -17,6 +17,7 @@ export async function GET() {
   const look: Check[] = [];
   const invite: Check[] = [];
   const live = env.isProduction;
+  const demo = env.demo;
 
   // To sign in and look around ---------------------------------------------------------------
   let dbOk = false;
@@ -27,7 +28,11 @@ export async function GET() {
     try {
       await within(8000, sql`select 1`);
       dbOk = true;
-      look.push({ name: "Database", ok: true, detail: "Connected." });
+      look.push({
+        name: "Database",
+        ok: true,
+        detail: demo ? "Preview mode: a database built into the site, holding twenty sample women. It starts fresh now and then." : "Connected.",
+      });
     } catch {
       look.push({ name: "Database", ok: false, detail: "Connected in Vercel, but it can't be reached. Check the connection string." });
     }
@@ -53,24 +58,34 @@ export async function GET() {
     }
   }
 
-  look.push({ name: "App secret", ok: env.hasAppSecret || !live, detail: env.hasAppSecret || !live ? "Set." : "Set APP_SECRET in Vercel, or connect Supabase." });
+  const secretOk = env.hasAppSecret || !live || demo;
+  look.push({ name: "App secret", ok: secretOk, detail: secretOk ? "Set." : "Set APP_SECRET in Vercel, or connect Supabase." });
 
   const emailOk = env.emailProvider === "resend" && Boolean(env.resendApiKey);
   const pass = Boolean(env.previewPass);
   look.push({
     name: "A way to sign in",
-    ok: emailOk || pass || !live,
-    detail: emailOk
-      ? "Sign in links go out by email."
-      : pass
-        ? "Preview pass is on: Leah and her team sign in at /lounge/auth/pass."
-        : live
-          ? "Set PREVIEW_PASS in Vercel to look around now, or set up email."
-          : "Sign in links appear on screen (local preview).",
+    ok: emailOk || pass || !live || demo,
+    detail: demo
+      ? "None needed in the preview: anyone with the link comes straight in."
+      : emailOk
+        ? "Sign in links go out by email."
+        : pass
+          ? "Preview pass is on: Leah and her team sign in at /lounge/auth/pass."
+          : live
+            ? "Set PREVIEW_PASS in Vercel to look around now, or set up email."
+            : "Sign in links appear on screen (local preview).",
   });
   look.push({ name: "Site address", ok: true, detail: `${env.appUrl}/lounge` });
 
   // Before inviting the women ------------------------------------------------------------------
+  if (demo) {
+    invite.push({
+      name: "Real database",
+      ok: false,
+      detail: "Connect Supabase in Vercel, Storage, then redeploy. The preview turns itself off and sign in turns on.",
+    });
+  }
   invite.push({
     name: "Email",
     ok: emailOk || !live,
@@ -87,7 +102,7 @@ export async function GET() {
     ok: Boolean(env.cronSecret),
     detail: env.cronSecret ? "Scheduled." : "Set CRON_SECRET in Vercel so the Friday summary and reminders run.",
   });
-  if (dbOk) {
+  if (dbOk && !demo) {
     invite.push({
       name: "Sample women",
       ok: samples === 0 || !live,
@@ -119,11 +134,13 @@ export async function GET() {
   const line = (c: Check) => `${c.ok ? "[ready]   " : c.later ? "[later]   " : "[needed]  "}${c.name}: ${c.detail}`;
   const text = [
     "The Owners' Lounge",
-    canInvite
-      ? "Ready. The women can be invited."
-      : canLook
-        ? "Ready to look around. A few things are left before inviting the women."
-        : "Not ready to look around yet. Here's what's left:",
+    demo
+      ? "Preview mode: anyone with the link can look around, with sample women and no sign in."
+      : canInvite
+        ? "Ready. The women can be invited."
+        : canLook
+          ? "Ready to look around. A few things are left before inviting the women."
+          : "Not ready to look around yet. Here's what's left:",
     "",
     "To sign in and look around",
     ...look.map(line),

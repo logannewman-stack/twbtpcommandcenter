@@ -13,7 +13,8 @@ if (!isProduction) {
   console.log(`[lounge] ${process.env.VERCEL_ENV ?? "local"} build: leaving the database alone.`);
 } else if (!hasDatabase) {
   console.log("[lounge] No database is connected in Vercel yet (DATABASE_URL or POSTGRES_URL), so there is nothing to prepare.");
-  console.log("[lounge] The site will build, but nobody can sign in until it is set. See README, Going live.");
+  console.log("[lounge] The site opens as a preview: anyone with the link looks around with sample women, no sign in.");
+  console.log("[lounge] Connect a database and redeploy to turn the preview off. See README, Going live.");
 } else {
   for (const script of ["scripts/migrate.ts", "scripts/seed.ts"]) {
     console.log(`[lounge] Running ${script}`);

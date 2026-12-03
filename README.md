@@ -113,6 +113,16 @@ The site already deploys itself: the Vercel project **twbtpcommandcenter** build
 `claude/owners-lounge-build-spec-i5lopq` and puts it live at **https://twbtpcommandcenter.vercel.app/lounge**
 (the bare address forwards there).
 
+**Right now it is an open preview.** Until a database is connected in Vercel, the live site runs on a small database built into
+the site itself, filled with the year's program and the twenty sample women. There is no sign in: anyone with the link comes
+straight into the Lounge as Jenna, and the bar at the top switches to Maria (The Becoming Year), Priya (The Concierge Year) or
+Leah (with Leah's Desk). The preview shows the Lounge as of February 10, 2027 (set `LOUNGE_TODAY` to show another day). Anything
+added there is kept only until the server restarts, and no email goes out. Nothing real ever goes into it: `ADMIN_EMAIL` is
+ignored in the preview.
+
+Connecting a database (step 1 below) and redeploying turns the preview off by itself and sign in on. `LOUNGE_DEMO=off` turns it
+off without a database; `LOUNGE_DEMO=on` turns it on anywhere, for example locally with `LOUNGE_DEMO=on npm run build && LOUNGE_DEMO=on npm start`.
+
 **Where it stands at any moment:** open **https://twbtpcommandcenter.vercel.app/lounge/api/status**. It lists what is
 `[ready]`, `[needed]` or for `[later]`, in two parts: what it takes to sign in and look around, and what is left before inviting
 the women. It never shows a secret or an email address.

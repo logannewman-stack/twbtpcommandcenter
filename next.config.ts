@@ -5,7 +5,15 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   basePath: "/lounge",
   poweredByHeader: false,
-  serverExternalPackages: ["sharp", "postgres"],
+  serverExternalPackages: ["sharp", "postgres", "@electric-sql/pglite", "@electric-sql/pglite-socket"],
+  // The preview's built-in database (see src/lib/preview-db.ts) reads these files at run time.
+  outputFileTracingIncludes: {
+    "/*": [
+      "./db/migrations/*.sql",
+      "./node_modules/@electric-sql/pglite/dist/*.{wasm,data}",
+      "./node_modules/@electric-sql/pglite/dist/pgcrypto.tar.gz",
+    ],
+  },
   experimental: {
     serverActions: {
       // Blueprint PDFs and phone photos of vision boards can be large.
