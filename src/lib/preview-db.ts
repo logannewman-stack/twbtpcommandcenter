@@ -82,7 +82,35 @@ async function prepare(sql: postgres.Sql): Promise<void> {
   const { seedProgram } = await import("./setup/program-seed");
   const quiet = () => {};
   await runMigrations(sql, quiet);
+  await sameIdsEverywhere(sql);
   await seedProgram(sql, parseAdminEmails(PREVIEW_ADMIN_EMAIL), quiet);
+}
+
+/**
+ * The live preview can run on several servers at once, each with its own database. A link made by
+ * one (Jenna's page, a post at the Table) must open on the next, so new rows take their ids from a
+ * counter instead of at random: every server fills the same rows in the same order, and so gives
+ * them the same ids.
+ */
+async function sameIdsEverywhere(sql: postgres.Sql): Promise<void> {
+  await sql.unsafe(`
+    create sequence if not exists preview_id_seq;
+    create or replace function preview_id() returns uuid language sql as
+      $$ select md5('owners-lounge-preview:' || nextval('preview_id_seq'))::uuid $$;
+    do $$
+    declare c record;
+    begin
+      for c in select table_name, column_name from information_schema.columns
+               where table_schema = 'public' and column_default like 'gen_random_uuid()%'
+      loop
+        execute format('alter table %I alter column %I set default preview_id()', c.table_name, c.column_name);
+      end loop;
+    end $$;`);
+}
+
+/** Puts the id counter at the same place on every server before the sample women arrive. */
+async function startIdsAt(sql: postgres.Sql, n: number): Promise<void> {
+  await sql`select setval('preview_id_seq', ${n}, false)`;
 }
 
 function client(address: Address) {
@@ -96,6 +124,7 @@ async function start(): Promise<Address> {
   const sql = client(address);
   try {
     await prepare(sql);
+    await startIdsAt(sql, 1_000_000);
     const { fillSampleWomen } = await import("./sample-women");
     await fillSampleWomen(sql, { files: true });
   } finally {

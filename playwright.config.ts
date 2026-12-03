@@ -6,6 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
 // the live site runs until a database is connected.
 const PORT = 3100;
 const PREVIEW_PORT = 3101;
+// A second preview server, as the live site can run several: a link made by one must open on the other.
+const PREVIEW_PORT_2 = 3102;
 const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgres://lounge:lounge@localhost:5432/owners_lounge_test";
 process.env.TEST_DATABASE_URL = TEST_DB;
 
@@ -49,6 +51,19 @@ export default defineConfig({
         APP_URL: `http://localhost:${PREVIEW_PORT}`,
         APP_SECRET: "",
         // Real admin addresses must never reach the preview's sample database.
+        ADMIN_EMAIL: "someone.real@example.org",
+        LOUNGE_TODAY: "",
+      },
+    },
+    {
+      command: `npx next start -p ${PREVIEW_PORT_2}`,
+      url: `http://localhost:${PREVIEW_PORT_2}/lounge/privacy`,
+      timeout: 120_000,
+      reuseExistingServer: false,
+      env: {
+        LOUNGE_DEMO: "on",
+        APP_URL: `http://localhost:${PREVIEW_PORT_2}`,
+        APP_SECRET: "",
         ADMIN_EMAIL: "someone.real@example.org",
         LOUNGE_TODAY: "",
       },

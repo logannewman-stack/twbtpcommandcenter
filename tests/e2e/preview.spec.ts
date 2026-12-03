@@ -85,6 +85,23 @@ test("Leah sees everyone's year, and never a note a woman kept to herself", asyn
   await expect(page).not.toHaveURL(/\/desk\/women/);
 });
 
+test("a link made by one preview server opens on another", async ({ page }) => {
+  const other = "http://localhost:3102"; // a second server, with its own database (see playwright.config.ts)
+  await page.goto("/lounge/preview/leah?to=/desk/women");
+  const her = await page.locator("a.pr-row", { hasText: "Jenna Morales" }).getAttribute("href");
+  await page.goto(`${other}${her}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jenna's year.");
+
+  await page.goto("/lounge/table");
+  const post = await page.locator('a[href*="/lounge/table/post/"]').first().getAttribute("href");
+  expect((await page.goto(`${other}${post}`))?.status()).toBe(200);
+  await expect(page.getByText("This room isn't here")).toHaveCount(0);
+
+  await page.goto("/lounge/meet");
+  const card = await page.locator('a[href*="/lounge/meet/"]').first().getAttribute("href");
+  expect((await page.goto(`${other}${card}`))?.status()).toBe(200);
+});
+
 test("every room opens in the preview at 390px", async ({ page }) => {
   await page.goto("/lounge/preview/jenna");
   for (const room of ["/", "/library", "/blueprint", "/year", "/table", "/wall", "/book-club", "/meet", "/me"]) {
