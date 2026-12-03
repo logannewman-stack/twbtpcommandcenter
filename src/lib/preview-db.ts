@@ -1,7 +1,10 @@
 // The preview's own database: Postgres running inside this server (PGlite), filled with the year's
 // program and the twenty sample women when the server starts. Nothing in it is real and nothing is
 // kept: each new server starts fresh. Only used while env.demo is on.
+import { readFile } from "node:fs/promises";
 import net from "node:net";
+import path from "node:path";
+import type { PGlite } from "@electric-sql/pglite";
 import postgres from "postgres";
 import { parseAdminEmails } from "./env";
 import { PREVIEW_ADMIN_EMAIL } from "./preview";
@@ -38,33 +41,80 @@ function connectTo(host: string, port: number): Promise<net.Socket> {
   });
 }
 
-async function start(): Promise<Address> {
-  const began = Date.now();
+/**
+ * A head start, made at build time by scripts/preview-snapshot.ts: an empty Postgres with the
+ * tables and the year's program in it, which opens several times faster than a new one. The
+ * sample women are still added when the server starts, so their dates are always fresh.
+ */
+export const SNAPSHOT_FILE = path.join(process.cwd(), ".preview", "base.tar.gz");
+
+async function openDatabase(withSnapshot: boolean): Promise<PGlite> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { pgcrypto } = await import("@electric-sql/pglite/contrib/pgcrypto");
-  const { PGLiteSocketServer } = await import("@electric-sql/pglite-socket");
-  // Loaded only here, so the real site never loads the sample women or the image tools for them.
-  const { runMigrations } = await import("./setup/migrations");
-  const { seedProgram } = await import("./setup/program-seed");
-  const { fillSampleWomen } = await import("./sample-women");
+  if (withSnapshot) {
+    const saved = await readFile(path.join(process.cwd(), ".preview", "base.tar.gz")).catch(() => null);
+    if (saved) {
+      try {
+        return await PGlite.create({ extensions: { pgcrypto }, loadDataDir: new Blob([new Uint8Array(saved)]) });
+      } catch (err) {
+        console.warn("[lounge] The preview snapshot could not be opened, so starting from scratch.", err);
+      }
+    }
+  }
+  return PGlite.create({ extensions: { pgcrypto } });
+}
 
-  const db = await PGlite.create({ extensions: { pgcrypto } });
+/** Serves a PGlite database on a free local port, so postgres.js can talk to it. */
+async function serve(db: PGlite): Promise<Address> {
+  const { PGLiteSocketServer } = await import("@electric-sql/pglite-socket");
   // PGlite is one session. The site keeps a single connection to it (see db.ts); the spare
   // slots only cover a connection being replaced while the old one closes.
   const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 0, maxConnections: 4 });
   await server.start();
   const [host, port] = server.getServerConn().split(":");
-  const address = { host, port: Number(port) };
+  return { host, port: Number(port) };
+}
 
-  const sql = postgres({ ...PREVIEW_LOGIN, ...address, max: 1, prepare: false, ssl: false, onnotice: () => {} });
+/** Tables and the year's program, without the sample women. Safe to run on a snapshot. */
+async function prepare(sql: postgres.Sql): Promise<void> {
+  // Loaded only here, so the real site never loads the setup code.
+  const { runMigrations } = await import("./setup/migrations");
+  const { seedProgram } = await import("./setup/program-seed");
+  const quiet = () => {};
+  await runMigrations(sql, quiet);
+  await seedProgram(sql, parseAdminEmails(PREVIEW_ADMIN_EMAIL), quiet);
+}
+
+function client(address: Address) {
+  return postgres({ ...PREVIEW_LOGIN, ...address, max: 1, prepare: false, ssl: false, onnotice: () => {} });
+}
+
+async function start(): Promise<Address> {
+  const began = Date.now();
+  const db = await openDatabase(true);
+  const address = await serve(db);
+  const sql = client(address);
   try {
-    const quiet = () => {};
-    await runMigrations(sql, quiet);
-    await seedProgram(sql, parseAdminEmails(PREVIEW_ADMIN_EMAIL), quiet);
+    await prepare(sql);
+    const { fillSampleWomen } = await import("./sample-women");
     await fillSampleWomen(sql, { files: true });
   } finally {
     await sql.end();
   }
   console.log(`[lounge] Preview database ready with sample women (${Date.now() - began} ms).`);
   return address;
+}
+
+/** For scripts/preview-snapshot.ts: the head start described at SNAPSHOT_FILE, as gzipped bytes. */
+export async function makePreviewSnapshot(): Promise<Uint8Array> {
+  const db = await openDatabase(false);
+  const address = await serve(db);
+  const sql = client(address);
+  try {
+    await prepare(sql);
+  } finally {
+    await sql.end();
+  }
+  const dump = await db.dumpDataDir("gzip");
+  return new Uint8Array(await dump.arrayBuffer());
 }

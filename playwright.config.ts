@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `npm run db:reset && npx next build && npx next start -p ${PORT}`,
+      command: `npm run db:reset && npm run preview:snapshot && npx next build && npx next start -p ${PORT}`,
       url: `http://localhost:${PORT}/lounge/login`,
       timeout: 300_000,
       reuseExistingServer: false,

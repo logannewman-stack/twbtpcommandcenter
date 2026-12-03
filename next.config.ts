@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./db/migrations/*.sql",
+      "./.preview/base.tar.gz",
       "./node_modules/@electric-sql/pglite/dist/*.{wasm,data}",
       "./node_modules/@electric-sql/pglite/dist/pgcrypto.tar.gz",
     ],

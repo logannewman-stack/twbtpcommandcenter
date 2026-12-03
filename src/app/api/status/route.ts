@@ -22,7 +22,7 @@ export async function GET() {
   // To sign in and look around ---------------------------------------------------------------
   let dbOk = false;
   let samples = 0;
-  if (!env.hasDatabase && live) {
+  if (!env.hasDatabase && live && !demo) {
     look.push({ name: "Database", ok: false, detail: "Not connected. In Vercel, Storage, connect a Supabase database to this project." });
   } else {
     try {

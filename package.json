@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "preview:snapshot": "tsx scripts/preview-snapshot.ts",
     "vercel-build": "tsx scripts/vercel-build.ts && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

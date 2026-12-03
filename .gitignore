@@ -12,3 +12,6 @@ next-env.d.ts
 /library-files/
 *.log
 .DS_Store
+
+# The open preview's build time snapshot (scripts/preview-snapshot.ts)
+.preview/
