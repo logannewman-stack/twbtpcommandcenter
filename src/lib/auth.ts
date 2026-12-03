@@ -1,0 +1,99 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { sql } from "./db";
+import { BASE_PATH, env, loungeUrl } from "./env";
+import { randomToken, sha256 } from "./crypto";
+import type { Member } from "./types";
+
+export const SESSION_COOKIE = "lounge_session";
+const SESSION_DAYS = 60;
+export const SIGN_IN_MINUTES = 15;
+export const INVITATION_DAYS = 14;
+
+/** Make a one use sign in link. Sign in links last 15 minutes; invitation links 14 days. */
+export async function createLoginLink(memberId: string, purpose: "sign_in" | "invitation"): Promise<string> {
+  const token = randomToken();
+  const ms = purpose === "invitation" ? INVITATION_DAYS * 86_400_000 : SIGN_IN_MINUTES * 60_000;
+  await sql`
+    insert into login_tokens (token_hash, member_id, purpose, expires_at)
+    values (${sha256(token)}, ${memberId}, ${purpose}, ${new Date(Date.now() + ms)})`;
+  return loungeUrl(`/auth/verify?token=${encodeURIComponent(token)}`);
+}
+
+/** Use up a token. Returns the member id when the token is real, unused and not expired. */
+export async function consumeLoginToken(token: string): Promise<string | null> {
+  if (!token || token.length > 200) return null;
+  const rows = await sql<{ member_id: string }[]>`
+    update login_tokens set used_at = now()
+    where token_hash = ${sha256(token)} and used_at is null and expires_at > now()
+    returning member_id`;
+  if (!rows.length) return null;
+  const memberId = rows[0].member_id;
+  const ok = await sql<{ id: string }[]>`
+    update members set status = case when status = 'invited' then 'active' else status end
+    where id = ${memberId} and status <> 'paused'
+    returning id`;
+  return ok.length ? memberId : null;
+}
+
+/** Start a session. Only call from a Server Action or Route Handler (it sets a cookie). */
+export async function startSession(memberId: string): Promise<void> {
+  const id = randomToken();
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await sql`insert into sessions (id_hash, member_id, expires_at) values (${sha256(id)}, ${memberId}, ${expires})`;
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, id, {
+    httpOnly: true,
+    secure: env.isProduction,
+    sameSite: "lax",
+    path: BASE_PATH,
+    expires,
+  });
+}
+
+export async function endSession(): Promise<void> {
+  const jar = await cookies();
+  const id = jar.get(SESSION_COOKIE)?.value;
+  if (id) await sql`delete from sessions where id_hash = ${sha256(id)}`;
+  jar.delete({ name: SESSION_COOKIE, path: BASE_PATH });
+}
+
+/** The signed in woman (or Leah), once per request. Paused accounts are signed out. */
+export const getCurrentMember = cache(async (): Promise<Member | null> => {
+  const jar = await cookies();
+  const id = jar.get(SESSION_COOKIE)?.value;
+  if (!id) return null;
+  const rows = await sql<Member[]>`
+    select m.* from sessions s join members m on m.id = s.member_id
+    where s.id_hash = ${sha256(id)} and s.expires_at > now() and m.status <> 'paused'`;
+  const member = rows[0] ?? null;
+  if (member && (!member.last_seen_at || Date.now() - member.last_seen_at.getTime() > 5 * 60_000)) {
+    await sql`update members set last_seen_at = now() where id = ${member.id}`;
+  }
+  return member;
+});
+
+export async function requireMember(): Promise<Member> {
+  const m = await getCurrentMember();
+  if (!m) redirect("/login");
+  return m;
+}
+
+export async function requireAdmin(): Promise<Member> {
+  const m = await requireMember();
+  if (m.role !== "admin") redirect("/");
+  return m;
+}
+
+/** Members who have moved to alumna can look and download, but not post. */
+export function canWrite(m: Member): boolean {
+  return m.status === "active" || m.status === "invited" || m.role === "admin";
+}
+
+export async function requireWriter(): Promise<Member> {
+  const m = await requireMember();
+  if (!canWrite(m)) throw new Error("This account is read only.");
+  return m;
+}

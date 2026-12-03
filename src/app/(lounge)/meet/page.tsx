@@ -1,0 +1,289 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireMember } from "@/lib/auth";
+import { groupProfiles } from "@/lib/data/profiles";
+import { buildMeetCharts, MIN_ANSWERS, STATE_NAMES, STATE_TILES } from "@/lib/meet";
+import { MONTH_NAMES } from "@/lib/program";
+import { signedUrls } from "@/lib/storage";
+import { now, zonedParts } from "@/lib/time";
+import { Avatar } from "@/components/Avatar";
+
+export const metadata: Metadata = { title: "Meet the Twenty" };
+
+function Waiting({ answered }: { answered: number }) {
+  const left = MIN_ANSWERS - answered;
+  return (
+    <p className="empty" style={{ fontSize: 17 }}>
+      This one appears once three of us have answered. {left === 1 ? "One more to go." : `${left === 2 ? "Two" : "Three"} more to go.`}
+    </p>
+  );
+}
+
+export default async function MeetPage() {
+  const me = await requireMember();
+  const today = zonedParts(now(), me.time_zone);
+  const profiles = await groupProfiles();
+  const c = buildMeetCharts(profiles, profiles.length, { month: today.month, day: today.day });
+  const photos = await signedUrls(profiles.map((p) => p.photo_path).filter(Boolean) as string[]);
+  const photoFor = new Map(profiles.filter((p) => p.photo_path).map((p, i) => [p.member_id, photos[i]]));
+  const maxB = Math.max(1, ...c.birthdays.byMonth);
+  const maxCandy = Math.max(1, ...c.candy.bars.map((b) => b.count));
+  const maxEnn = Math.max(1, ...c.enneagram.bars.map((b) => b.count));
+  const maxState = Math.max(1, ...Object.values(c.states.counts));
+  const maxWhy = Math.max(1, ...c.why.chips.map((x) => x.count));
+
+  const shade = (n: number) => {
+    if (!n) return undefined;
+    const t = n / maxState;
+    if (t > 0.66) return { background: "#14233C", color: "#FBF8F2" };
+    if (t > 0.33) return { background: "#A8875A", color: "#FBF8F2" };
+    return { background: "#D9BD86", color: "#14233C" };
+  };
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <p className="label">Meet the Twenty</p>
+        <h1 className="page-title">Twenty women. One table.</h1>
+        <p className="page-lede">Everything here comes from the questions each woman chose to answer. The charts update as more answers come in.</p>
+        <Link className="btn" href="/me" style={{ marginTop: 14 }}>
+          Fill in my answers
+        </Link>
+      </header>
+
+      <section aria-label="Us, in numbers" className="grid grid-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+        {[
+          [c.top.women, "women practice owners"],
+          [c.top.states, "states"],
+          [c.top.kids, "kids between us"],
+          [c.top.years, "years in dentistry, together"],
+        ].map(([n, label]) => (
+          <div key={label} className="card">
+            <div className="big-number">{n}</div>
+            <div className="meta">{label}</div>
+          </div>
+        ))}
+      </section>
+
+      <div className="grid grid-2">
+        <section className="card" aria-labelledby="bdays">
+          <p className="label" id="bdays">
+            Birthdays by month
+          </p>
+          {c.birthdays.show ? (
+            <>
+              {c.birthdays.nextUp && (
+                <p className="small">
+                  Next up: {c.birthdays.nextUp.name} on {MONTH_NAMES[c.birthdays.nextUp.month - 1]} {c.birthdays.nextUp.day}
+                </p>
+              )}
+              <div className="month-bars" role="img" aria-label={c.birthdays.byMonth.map((n, i) => `${MONTH_NAMES[i]} ${n}`).join(", ")}>
+                {c.birthdays.byMonth.map((n, i) => (
+                  <div className="col" key={i}>
+                    <span>{n || ""}</span>
+                    <div className={`b${i + 1 === today.month ? " b--now" : ""}`} style={{ height: `${(n / maxB) * 80}%` }} />
+                    <span>{MONTH_NAMES[i][0]}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Waiting answered={c.birthdays.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="candy">
+          <p className="label" id="candy">
+            Favorite candy
+          </p>
+          {c.candy.show ? (
+            <>
+              <p className="small">Tap a candy to see who picked it.</p>
+              <div className="bars">
+                {c.candy.bars.map((b) => (
+                  <details key={b.label}>
+                    <summary className="bar-row" style={{ cursor: "pointer", minHeight: 32 }}>
+                      <span>{b.label}</span>
+                      <span className="bar-track">
+                        <span className="bar-fill" style={{ width: `${(b.count / maxCandy) * 100}%`, display: "block" }} />
+                      </span>
+                      <span>{b.count}</span>
+                    </summary>
+                    <p className="small" style={{ margin: "4px 0 8px" }}>
+                      {b.names.join(", ")}
+                    </p>
+                  </details>
+                ))}
+              </div>
+              <p className="meta small" style={{ marginTop: 10 }}>
+                {c.candy.bars[0].label} is winning, for now.
+              </p>
+            </>
+          ) : (
+            <Waiting answered={c.candy.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="where">
+          <p className="label" id="where">
+            Where we live
+          </p>
+          {c.states.show ? (
+            <>
+              <p className="small">Darker states have more of us.</p>
+              <div className="tile-map" role="img" aria-label={Object.entries(c.states.counts).map(([s, n]) => `${STATE_NAMES[s]} ${n}`).join(", ")}>
+                {Array.from({ length: 8 * 12 }, (_, idx) => {
+                  const row = Math.floor(idx / 12);
+                  const col = idx % 12;
+                  const tile = STATE_TILES.find(([, r, cc]) => r === row && cc === col);
+                  if (!tile) return <span key={idx} />;
+                  const n = c.states.counts[tile[0]] ?? 0;
+                  return (
+                    <span key={idx} className="s" style={shade(n)} title={`${STATE_NAMES[tile[0]]}: ${n}`}>
+                      {tile[0]}
+                    </span>
+                  );
+                })}
+              </div>
+              {c.states.most.length > 0 && <p className="meta small" style={{ marginTop: 10 }}>Most of us: {c.states.most.join(", ")}</p>}
+            </>
+          ) : (
+            <Waiting answered={c.states.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="enn">
+          <p className="label" id="enn">
+            Enneagram
+          </p>
+          {c.enneagram.show ? (
+            <>
+              <p className="small">For the ones who know their number.</p>
+              <div className="bars">
+                {c.enneagram.bars.map((b) => (
+                  <div className="bar-row" key={b.label}>
+                    <span>{b.label === "Not sure yet" ? b.label : `Type ${b.label}`}</span>
+                    <span className="bar-track">
+                      <span className="bar-fill" style={{ width: `${(b.count / maxEnn) * 100}%`, display: "block" }} />
+                    </span>
+                    <span>{b.count}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Waiting answered={c.enneagram.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="kids">
+          <p className="label" id="kids">
+            Kids
+          </p>
+          {c.kids.show ? (
+            <>
+              <p className="small">{c.top.kids} kids between us. Each dot is one woman.</p>
+              <div className="stack-sm">
+                {c.kids.buckets.map((b) => (
+                  <div key={b.label} className="bar-row" style={{ gridTemplateColumns: "90px 1fr 28px" }}>
+                    <span>{b.label}</span>
+                    <span className="dots" aria-hidden="true">
+                      {Array.from({ length: b.count }, (_, i) => (
+                        <i key={i} />
+                      ))}
+                    </span>
+                    <span>{b.count}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Waiting answered={c.kids.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="why">
+          <p className="label" id="why">
+            Why we chose dentistry
+          </p>
+          {c.why.show ? (
+            <div className="chips">
+              {c.why.chips.map((x) => (
+                <span key={x.label} className="chip" style={{ fontSize: 14 + (x.count / maxWhy) * 8 }}>
+                  {x.label} · {x.count}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <Waiting answered={c.why.answered} />
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="colors">
+          <p className="label" id="colors">
+            Favorite colors
+          </p>
+          {c.colors.show ? (
+            <ul className="row" style={{ listStyle: "none", padding: 0, margin: 0, gap: 14 }}>
+              {c.colors.swatches.map((s) => (
+                <li key={s.label} className="row" style={{ gap: 8 }}>
+                  <span className="swatch" style={{ background: s.hex }} aria-hidden="true" />
+                  <span>
+                    {s.label} · {s.count}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Waiting answered={c.colors.answered} />
+          )}
+        </section>
+
+        <section className="card card--blush" aria-labelledby="hardest">
+          <p className="label" id="hardest">
+            The hardest part, in our words
+          </p>
+          {c.hardest.show ? (
+            <div className="stack-sm">
+              <p className="small">Shared without names.</p>
+              {c.hardest.quotes.map((q, i) => (
+                <blockquote key={i} className="quote" style={{ margin: 0 }}>
+                  &ldquo;{q}&rdquo;
+                </blockquote>
+              ))}
+            </div>
+          ) : (
+            <p className="empty" style={{ fontSize: 17 }}>
+              These appear once a few of us have shared, so no one answer stands alone.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="women" className="stack-sm">
+        <h2 className="card-title" id="women">
+          The women
+        </h2>
+        <ul className="grid grid-3" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {profiles.map((p) => {
+            const bits = [p.candy, p.enneagram ? (p.enneagram === "not_sure" ? "Enneagram not sure yet" : `Enneagram ${p.enneagram}`) : null, p.ask_me_about ? `Ask me about: ${p.ask_me_about}` : null].filter(Boolean);
+            return (
+              <li key={p.member_id}>
+                <Link href={`/meet/${p.member_id}`} className="card row" style={{ textDecoration: "none", alignItems: "flex-start", flexWrap: "nowrap", height: "100%" }}>
+                  <Avatar initials={(p.first_name[0] + (p.last_name[0] ?? "")).toUpperCase()} photoUrl={photoFor.get(p.member_id)} />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", fontFamily: "var(--serif)", fontSize: 22, color: "var(--navy)" }}>
+                      {p.first_name} {p.last_name}
+                    </span>
+                    {(p.city || p.state) && <span className="meta" style={{ display: "block" }}>{[p.city, p.state].filter(Boolean).join(", ")}</span>}
+                    {bits.length > 0 && <span className="small" style={{ display: "block", color: "var(--body)", marginTop: 4 }}>{bits.join(" · ")}</span>}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}

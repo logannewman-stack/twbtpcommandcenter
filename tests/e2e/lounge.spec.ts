@@ -1,0 +1,130 @@
+import { expect, test } from "@playwright/test";
+import { copyProblems, db, signIn, signInLink } from "./helpers";
+
+const JENNA = "jenna.morales@example.com"; // The Leadership Legacy
+const LEAH = "leah@example.com";
+
+test.afterAll(async () => {
+  await db.end();
+});
+
+test("nothing inside is visible before signing in", async ({ page, request }) => {
+  await page.goto("/lounge/library");
+  await expect(page).toHaveURL(/\/lounge\/login$/);
+  const res = await request.get("/lounge/login");
+  expect(res.headers()["x-robots-tag"]).toContain("noindex");
+  const feed = await request.get("/lounge/calendar.ics?token=nope");
+  expect(feed.status()).toBe(404);
+  await page.goto("/lounge/privacy");
+  await expect(page.getByRole("heading", { name: "Your privacy, in plain words." })).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await page.goto("/lounge/login");
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+});
+
+test("a sign in link works once", async ({ page, browser }) => {
+  const link = await signInLink(JENNA);
+  await page.goto(link);
+  await page.waitForURL(/\/lounge$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Jenna");
+
+  const other = await browser.newPage();
+  await other.goto(link);
+  await expect(other.getByText("Let's get you a fresh link.")).toBeVisible();
+  await other.close();
+});
+
+test("every room opens at 390px and follows the copy rules", async ({ page }) => {
+  await signIn(page, JENNA);
+  const rooms = ["/", "/library", "/blueprint", "/table", "/table/ask", "/table/heart", "/wall", "/wall?kind=gratitude", "/book-club", "/meet", "/me"];
+  for (const room of rooms) {
+    const res = await page.goto(`/lounge${room === "/" ? "" : room}`);
+    expect(res?.status(), room).toBe(200);
+    await expect(page.locator("h1").first(), room).toBeVisible();
+    const text = await page.locator("body").innerText();
+    expect(copyProblems(text), room).toEqual([]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${room} scrolls sideways`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("an anonymous post never reaches another woman's browser with a name", async ({ page }) => {
+  const [post] = await db<{ id: string; first_name: string; last_name: string }[]>`
+    select p.id, m.first_name, m.last_name from posts p join members m on m.id = p.member_id where p.anonymous limit 1`;
+  expect(post).toBeTruthy();
+  await signIn(page, JENNA);
+  for (const path of [`/lounge/table/post/${post.id}`, "/lounge/table/heart", "/lounge/table"]) {
+    await page.goto(path);
+    const html = await page.content(); // includes the data sent for the page, not only what shows
+    const body = await page.locator("body").innerText();
+    expect(body).not.toContain(`${post.first_name} ${post.last_name[0]}.`);
+    expect(html).not.toContain(post.last_name);
+  }
+  await page.goto(`/lounge/table/post/${post.id}`);
+  await expect(page.getByText("A friend at the Table").first()).toBeVisible();
+});
+
+test("practice tools are for The Leadership Legacy and The Concierge Year", async ({ page }) => {
+  const [becoming] = await db<{ email: string }[]>`select email from members where level = 'becoming' and status = 'active' limit 1`;
+  await signIn(page, becoming.email);
+  await page.goto("/lounge/library");
+  await expect(page.getByText("The Becoming Book Club").first()).toBeVisible();
+  await expect(page.getByText("The Leadership Code")).toHaveCount(0);
+  await page.context().clearCookies();
+
+  await signIn(page, JENNA);
+  await page.goto("/lounge/library");
+  await expect(page.getByText("The Leadership Code").first()).toBeVisible();
+});
+
+test("the Book Club calendar fills in only after Count me in", async ({ page, request }) => {
+  const [m] = await db<{ id: string; email: string; calendar_token: string }[]>`
+    select id, email, calendar_token from members m where role = 'member' and status = 'active'
+      and not exists (select 1 from book_club b where b.member_id = m.id and b.opted_in) limit 1`;
+  const before = await (await request.get(`/lounge/book-club.ics?token=${m.calendar_token}`)).text();
+  expect(before).not.toContain("BEGIN:VEVENT");
+  const main = await (await request.get(`/lounge/calendar.ics?token=${m.calendar_token}`)).text();
+  expect(main.match(/UID:session-2027-\d\d@/g)).toHaveLength(12);
+
+  await signIn(page, m.email);
+  await page.goto("/lounge/book-club");
+  const sw = page.getByRole("switch", { name: /count me in/i });
+  await sw.check();
+  await expect(sw).toBeChecked();
+  await expect
+    .poll(async () => (await (await request.get(`/lounge/book-club.ics?token=${m.calendar_token}`)).text()).includes("BEGIN:VEVENT"))
+    .toBe(true);
+});
+
+test("Leah's Desk is Leah's alone", async ({ page }) => {
+  await signIn(page, JENNA);
+  const res = await page.goto("/lounge/desk");
+  expect(page.url().endsWith("/lounge/desk") && res?.status() === 200).toBe(false);
+  await page.context().clearCookies();
+
+  await signIn(page, LEAH);
+  await page.goto("/lounge/desk");
+  await expect(page.getByRole("heading", { name: "Everything you need to care for the twenty." })).toBeVisible();
+  await expect(page.getByText("The twenty", { exact: true })).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+});
+
+test("works with a keyboard alone", async ({ page }) => {
+  await signIn(page, JENNA);
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to the page" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  // Every control we can tab to has a visible focus outline.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    const outline = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return "none";
+      const s = getComputedStyle(el);
+      return s.outlineStyle === "none" || s.outlineWidth === "0px" ? `none on ${el.tagName} ${el.textContent?.trim().slice(0, 30)}` : "ok";
+    });
+    expect(outline).toBe("ok");
+  }
+});

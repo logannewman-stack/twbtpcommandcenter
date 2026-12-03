@@ -1,0 +1,61 @@
+export type Member = {
+  id: string;
+  honorific: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  photo_path: string | null;
+  level: "becoming" | "legacy" | "concierge";
+  payment_plan: string;
+  status: "invited" | "active" | "paused" | "alumna";
+  role: "member" | "admin";
+  time_zone: string;
+  joined_at: Date;
+  last_seen_at: Date | null;
+  library_seen_at: Date | null;
+  calendar_token: string;
+  guide_dismissed: boolean;
+  retake_reminder: boolean;
+  invited_at: Date | null;
+  created_at: Date;
+};
+
+export type MonthRow = {
+  month: number;
+  theme: string;
+  theme_title: string;
+  one_line: string;
+  session_at: Date;
+  session_minutes: number;
+  join_link: string | null;
+  blueprint_pages: { title: string; page: number }[];
+  book: string | null;
+  book_author: string | null;
+  bonus_book: string | null;
+  leah_note: string | null;
+  updated_at: Date;
+};
+
+export type AssessmentRow = {
+  id: string;
+  taken_at: Date;
+  source: string;
+  energy: number;
+  emotional: number;
+  decision: number;
+  leadership: number;
+  relationship: number;
+};
+
+export function fullName(m: Pick<Member, "first_name" | "last_name">): string {
+  return [m.first_name, m.last_name].filter(Boolean).join(" ");
+}
+
+export function initials(m: Pick<Member, "first_name" | "last_name">): string {
+  return ((m.first_name?.[0] ?? "") + (m.last_name?.[0] ?? "")).toUpperCase();
+}
+
+/** "Maria S." the way names appear in the community rooms. */
+export function shortName(m: Pick<Member, "first_name" | "last_name">): string {
+  return m.last_name ? `${m.first_name} ${m.last_name[0]}.` : m.first_name;
+}

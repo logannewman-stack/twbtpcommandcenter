@@ -1,0 +1,187 @@
+# The Owners' Lounge
+
+The private members' space for **The Woman Behind the Practice, 2027**: twenty dental practice owners and Leah.
+It lives at `thewomanbehindthepractice.com/lounge` and is built from the full build specification
+("0 The Owners' Lounge Full Build Specification" in the shared Drive folder).
+
+- **Next.js 16** (App Router, `basePath: "/lounge"`), React 19, TypeScript
+- **Postgres** (Supabase in production), plain SQL migrations in `db/migrations`
+- **Private file storage** (a Supabase bucket in production) served only through links that expire
+- **Resend** for email, **Stripe** webhook for enrollment, **Vercel Cron** for the Friday summary and reminders
+- Sign in by emailed link. There are no passwords.
+
+## Run it locally
+
+You need Node 20 or newer and Postgres 16.
+
+```bash
+npm install
+cp .env.example .env.local          # then set ADMIN_EMAIL=leah@example.com for local work
+createuser -s lounge; createdb -O lounge owners_lounge   # or point DATABASE_URL at any Postgres
+npm run db:migrate
+npm run db:sample                   # the program plus twenty sample women, posts, Wall and Buddies
+npm run dev
+```
+
+Open http://localhost:3000/lounge and sign in as `jenna.morales@example.com` (a member) or `leah@example.com` (Leah).
+With `EMAIL_PROVIDER=console`, every email prints to the terminal, and the sign in page shows the link directly.
+
+Set `LOUNGE_TODAY=2027-02-10` in `.env.local` to see the Lounge as it looks on any day of the year. It is ignored in production.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Local server at http://localhost:3000/lounge |
+| `npm run db:migrate` | Apply any new files in `db/migrations` |
+| `npm run db:seed` | Load the months, Library, launch copy and Leah's account. Safe to rerun; never overwrites Leah's edits |
+| `npm run db:sample` | The above plus sample women (local only) |
+| `npm run db:reset` | Wipe the local database and load the sample again. Refuses to run on Supabase or in production |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:e2e` | Browser tests at 390px against a production build and its own `owners_lounge_test` database |
+| `npm run typecheck` | TypeScript |
+
+For `test:e2e`, create the test database once (`createdb -O lounge owners_lounge_test`). If Playwright's own browser
+is not installed, point it at any Chromium with `CHROMIUM_PATH=/path/to/chrome`.
+
+## Where things are
+
+```
+db/migrations/        the schema (one table per idea; see 001_init.sql)
+scripts/              migrate, seed (program content, Library upload, sample women)
+src/lib/program.ts    the 2027 year: dates, themes, books, Blueprint pages, capacities, rooms, levels
+src/lib/ics.ts        calendar feeds (stable event ids, reminders, line folding)
+src/lib/community.ts  who may see whose name: anonymous posts are masked here, on the server
+src/lib/meet.ts       Meet the Twenty charts (hidden until three answers)
+src/lib/buddies.ts    Becoming Buddy pairs without repeats
+src/lib/jobs.ts       Friday summary, session reminders, reply alerts
+src/lib/email/        email templates and sending (with a dedupe key per email)
+src/app/(lounge)/     the rooms: Welcome, Library, My Blueprint, the Table, the Wall, Book Club, Meet the Twenty, Get to Know Me, Leah's Desk
+src/app/api/          Stripe webhook, assessment results, cron
+```
+
+## Going live
+
+### 1. Database and storage (Supabase)
+
+1. Create a Supabase project (US region). In **Database, Connection string**, copy the **Transaction pooler** URI into `DATABASE_URL`.
+2. Run the migrations and the program content against it from your machine:
+   ```bash
+   DATABASE_URL="postgres://..." ADMIN_EMAIL="<Leah's sign in email>" npm run db:migrate
+   DATABASE_URL="postgres://..." ADMIN_EMAIL="<Leah's sign in email>" STORAGE_PROVIDER=supabase \
+     SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files
+   ```
+   `./library-files` holds the Library PDFs from the Drive folder, named as they are there (for example `The Joy List Challenge.pdf`).
+   The folder is ignored by git.
+3. In **Storage**, create a **private** bucket named `lounge-private` (or set `SUPABASE_BUCKET`). Never make it public.
+4. Daily backups are on for paid Supabase projects. Turn on point in time recovery if the budget allows.
+
+The app talks to the database only from the server, with the service role. Row level security is not used, so the
+browser must never get a Supabase key; none is sent.
+
+### 2. The site (Vercel)
+
+The Lounge is its own Vercel project, joined to the landing page as a **multi zone**: visitors only ever see
+`thewomanbehindthepractice.com/lounge`.
+
+1. Import this repository as a new Vercel project. Set the environment variables from `.env.example` (production values).
+   `APP_URL` is `https://thewomanbehindthepractice.com`. Generate `APP_SECRET` and `CRON_SECRET` with `openssl rand -hex 32`.
+2. In the **landing page** project, send `/lounge` to this project. In its `next.config` add:
+   ```js
+   async rewrites() {
+     return [
+       { source: "/lounge", destination: "https://<lounge-project>.vercel.app/lounge" },
+       { source: "/lounge/:path*", destination: "https://<lounge-project>.vercel.app/lounge/:path*" },
+     ];
+   }
+   ```
+   (or the same in the landing page's `vercel.json`). Links between the two sites are plain `<a>` links.
+3. Crons: `vercel.json` runs `/lounge/api/cron/hourly` every hour. Hourly crons need a Vercel Pro plan. The job sends the
+   Friday summary at 6 a.m. in each woman's own time zone, the session reminder from 9 a.m. the day before, and reply alerts
+   at most once an hour. Each email has a dedupe key, so a rerun never sends twice. To run a job by hand:
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://thewomanbehindthepractice.com/lounge/api/cron/friday-summary`
+
+### 3. Email (Resend)
+
+1. Add the domain `thewomanbehindthepractice.com` in Resend and add the DNS records it gives you (SPF, DKIM and a DMARC record),
+   so emails don't land in spam.
+2. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM="Leah Roling <leah@thewomanbehindthepractice.com>"` and
+   `EMAIL_REPLY_TO` to Leah's inbox.
+
+### 4. Enrollment (Stripe) to invitation
+
+On each Checkout Session the landing page creates, set metadata:
+
+```js
+metadata: { level: "becoming" | "legacy" | "concierge", payment_plan: "full" | "3" | "6" | "12" }
+```
+
+Then add a webhook endpoint in Stripe for `https://thewomanbehindthepractice.com/lounge/api/webhooks/stripe` with the events
+`checkout.session.completed` and `checkout.session.async_payment_succeeded`, and put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+A paid checkout creates her member record and sends her invitation once, even if Stripe sends the event again. If a checkout
+has no level, she is added as The Becoming Year and the log says so; Leah can change it in Leah's Desk. Leah can also add
+anyone by hand in Leah's Desk.
+
+If the landing page uses another checkout, the same flow is a few lines: call `createMember` then `sendInvitation`
+(`src/lib/data/members.ts`).
+
+### 5. Capacity Assessment results
+
+The assessment at `/assessment` should send each result to this site:
+
+```
+POST https://thewomanbehindthepractice.com/lounge/api/assessment
+Authorization: Bearer <ASSESSMENT_WEBHOOK_SECRET>
+Content-Type: application/json
+
+{ "email": "she@example.com", "taken_at": "2026-12-04T15:00:00Z",
+  "scores": { "energy": 12, "emotional": 16, "decision": 20, "leadership": 9, "relationship": 14 },
+  "answers": [ ... ], "reflection": "..." }
+```
+
+Scores attach to her by email, now or later when she enrolls. Sending the same result twice stores it once. This is also the
+moment to fix the assessment's results email that failed to send earlier (that code lives with the landing page).
+
+### 6. Before invitations go out
+
+- [ ] Leah signs in at `/lounge/login` with `ADMIN_EMAIL` and checks Leah's Desk.
+- [ ] Set the recurring Zoom link in Leah's Desk (Set session dates and links).
+- [ ] Load the Library PDFs (step 1) and look through the Library as a Becoming Year member and as a Leadership Legacy member.
+- [ ] Upload each woman's Blueprint from Leah's Desk as it is ready.
+- [ ] Subscribe to your own calendar feed in Google, Apple and Outlook and check all twelve sessions.
+- [ ] Run one real test checkout end to end, then refund it.
+- [ ] Leah reads and approves the privacy page (`/lounge/privacy`).
+
+## Privacy rules built in
+
+- Every response carries `X-Robots-Tag: noindex`, and every page except sign in and privacy asks her to sign in.
+- Blueprints and photos are in private storage and open only through signed links that expire.
+- Anonymous posts are masked on the server before anything reaches the browser, including the page data. The author sees
+  "You, without your name"; others see "A friend at the Table", and her replies and reactions in her own thread show as "the author".
+  `LEAH_SEES_ANONYMOUS_NAMES` in `src/lib/community.ts` lets Leah see the name (the spec's suggested answer).
+- "Hardest part" answers appear only when marked anonymous, only once there are at least three, never beside a name.
+- Her level, scores, Blueprint, private notes, email address and Becoming Scent answers are never shown to other women.
+- Hold in My Heart never appears in email beyond "New post in Hold in My Heart".
+- Photo uploads are resized to 2000px, turned upright, and stripped of location and camera details. 10 MB limit.
+
+## House copy rules
+
+No dashes or hyphens in anything a woman reads (Pier Sixty-Six and The Go-Giver aside), no "AI", nothing that scolds
+("overdue", "incomplete", "you missed"). The browser tests check every room for these.
+
+## Open questions (spec section 16)
+
+What is built today, and what each answer would change:
+
+| Question | Built as | If decided otherwise |
+| --- | --- | --- |
+| Where the join link lives | One recurring link in Leah's Desk, with an optional link per month | Nothing to change |
+| Recorded sessions | Not built | Add a "Replays" group to the Library |
+| Who sees the name on an anonymous post | Leah only | Set `LEAH_SEES_ANONYMOUS_NAMES = false` |
+| Access after the year | Leah sets a woman to Alumna: she can read and download, not post | A dated switch for "download only" after 90 days |
+| Photo size | 10 MB, resized to 2000px | One constant in `src/lib/images.ts` |
+| Concierge Access | A "My private sessions" card that emails Leah | A private thread with Leah (a small new table and page) |
+| Becoming Scent | Intake card in My Blueprint (scents she loves, delivery address), Leah sees answers in Leah's Desk | Edit the two questions |
+| Monthly cost | See below | |
+
+Rough monthly cost at 21 members (check current prices before signing up): Vercel Pro about $20 (hourly crons need it),
+Supabase Pro about $25 (daily backups; the free tier pauses idle projects), Resend free tier (3,000 emails a month is plenty),
+Stripe per transaction only. About $45 a month.
