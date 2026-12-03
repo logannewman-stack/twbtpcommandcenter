@@ -6,7 +6,7 @@ import type { Sql } from "postgres";
 import { PROGRAM_MONTHS } from "./program";
 import { samplePdf } from "./sample-pdf";
 import { deleteFile, putFile } from "./storage";
-import { now } from "./time";
+import { now, programMonth } from "./time";
 
 /** Every sample woman's address ends here. Email is never sent to it (see email/send.ts). */
 export const SAMPLE_DOMAIN = "example.com";
@@ -15,6 +15,8 @@ const SAMPLE_FEB_NOTE = "You don't need more time this month. You need more of y
 const SAMPLE_QUESTION = "What gave you energy this week that you didn't expect?";
 const SAMPLE_JOIN_LINK = "https://zoom.us/j/0000000000";
 const SAMPLE_REPLAY = "https://zoom.us/rec/share/sample-january";
+/** A Blueprint note Jenna keeps to herself: only she ever sees it (the tests check Leah can't). */
+export const SAMPLE_PRIVATE_NOTE = "Home for dinner four nights a week by March. Just for me for now.";
 
 /** A sample woman is a member (never an admin) with an @example.com address. */
 const isSample = (sql: Sql) => sql`role = 'member' and lower(email) like ${"%@" + SAMPLE_DOMAIN}`;
@@ -217,7 +219,7 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
       ["Lauren", "Sunday mornings with nowhere to be."],
       ["Jenna", "This group. Already."],
     ];
-    for (const [who, body] of grat) await sql`insert into wall_items (member_id, kind, body) values (${ids[who]}, 'gratitude', ${body})`;
+    for (const [i, [who, body]] of grat.entries()) await sql`insert into wall_items (member_id, kind, body, created_at) values (${ids[who]}, 'gratitude', ${body}, ${ago(20 + 30 * i)})`;
     await sql`insert into wall_items (member_id, kind, body, capacity) values (${ids.Tasha}, 'progress', 'Left the office by 5:30 three days this week.', 'energy')`;
     await sql`insert into wall_items (member_id, kind, body, capacity) values (${ids.Rachel}, 'progress', 'Said no to a committee I did not have room for.', 'decision')`;
   }
@@ -252,6 +254,40 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
 
   // January's replay, so past months show "Watch it again".
   await sql`update months set replay_link = coalesce(replay_link, ${SAMPLE_REPLAY}) where month = 1`;
+
+  // Their year so far: first steps, a one thing for each month, and a few Blueprint notes.
+  // Jenna keeps her first steps open (so her Welcome guide shows) and has a note she keeps to herself.
+  const upTo = programMonth(now(), "America/Chicago");
+  const keys = ["strong15", "joy", "huddle"];
+  const reading = new Set(["Maria", "Tasha", "Erin", "Dana", "Priya", "Rachel", "Kristen", "Sofia", "Lauren", "Hannah"]);
+  for (const [i, w] of WOMEN.entries()) {
+    if (["Beth", "Whitney"].includes(w.first)) continue;
+    if (!["Jenna", "Allison", "Megan"].includes(w.first)) {
+      await sql`
+        update members set calendar_fetched_at = coalesce(calendar_fetched_at, ${new Date(clock() - (20 + i) * 86_400_000)}),
+          library_seen_at = coalesce(library_seen_at, ${new Date(clock() - (3 + (i % 5)) * 86_400_000)})
+        where id = ${ids[w.first]}`;
+    }
+    for (let month = 1; month <= upTo; month++) {
+      if (month === upTo && ["Jenna", "Allison", "Megan", "Carly", "Natalie"].includes(w.first)) continue;
+      const choice = reading.has(w.first) && (i + month) % 3 !== 0 ? "book" : keys[(i + month) % keys.length];
+      await sql`insert into one_things (member_id, month, choice) values (${ids[w.first]}, ${month}, ${choice}) on conflict do nothing`;
+    }
+  }
+  const notes: [string, number, boolean, string][] = [
+    ["Maria", 1, true, "The breathing practice is helping more than I expected. I'd love to talk about keeping it going on the full days."],
+    ["Tasha", upTo, true, "I left by 5:30 three days this week and my team handled everything. I want to protect this."],
+    ["Dana", 1, true, "Saying \"I get to\" instead of \"I have to\" sounds small, but it changed how my Mondays feel."],
+    ["Jenna", 1, false, SAMPLE_PRIVATE_NOTE],
+  ];
+  // Written partway through its month (this month: a few days ago).
+  const noteAt = (month: number) => new Date(clock() - ((upTo - month) * 24 + 3) * 86_400_000);
+  for (const [who, month, shared, body] of notes) {
+    await sql`
+      insert into notes (member_id, month, body, shared_with_leah, created_at, updated_at)
+      select ${ids[who]}, ${month}, ${body}, ${shared}, ${noteAt(month)}, ${noteAt(month)}
+      where not exists (select 1 from notes where member_id = ${ids[who]} and body = ${body})`;
+  }
 
   // A Concierge Year private line: a short letter exchange between Priya and Leah.
   const [line] = await sql<{ n: number }[]>`select count(*)::int as n from private_messages where member_id = ${ids.Priya}`;

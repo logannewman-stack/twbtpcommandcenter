@@ -332,7 +332,13 @@ export default async function WelcomePage() {
               {formatMonthDay(new Date("2027-09-23T16:00:00Z"), tz)} at Pier Sixty-Six.
             </p>
           </div>
-          <CalendarButton links={calendarLinks} />
+          <div className="row" style={{ gap: 10 }}>
+            <CalendarButton links={calendarLinks} />
+            <Link className="btn btn--quiet" href="/year">
+              <Icon name="year" />
+              My year so far
+            </Link>
+          </div>
         </div>
         <YearStrip months={months} current={month} tz={tz} showBooks today={today} />
       </section>

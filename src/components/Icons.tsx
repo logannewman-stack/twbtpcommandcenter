@@ -27,7 +27,9 @@ export type IconName =
   | "lock"
   | "letter"
   | "play"
-  | "plus";
+  | "plus"
+  | "year"
+  | "progress";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   home: <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z" />,
@@ -139,6 +141,19 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  year: (
+    <>
+      <path d="M3.5 17.5a8.5 8.5 0 0 1 17 0" />
+      <path d="M3 20.5h18" />
+      <circle cx="15.6" cy="10.6" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  progress: (
+    <>
+      <path d="M4 20.5h16" />
+      <path d="M6.5 17v-4M11 17V8.5M15.5 17v-6M20 17V5" />
+    </>
+  ),
 };
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {

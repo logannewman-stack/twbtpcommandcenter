@@ -163,6 +163,12 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         <p className="label">Leah&apos;s Desk</p>
         <h1 className="page-title">Everything you need to care for the twenty.</h1>
         <p className="page-lede">Only you see this page.</p>
+        <div className="row" style={{ marginTop: 18 }}>
+          <Link className="btn btn--primary" href="/desk/women">
+            <Icon name="progress" />
+            See everyone&apos;s year
+          </Link>
+        </div>
       </header>
 
       <section className="desk-stats" aria-label="At a glance">
@@ -450,7 +456,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
               {rows.map((r) => (
                 <tr key={r.id} style={r.status === "paused" || r.status === "alumna" ? { opacity: 0.6 } : undefined}>
                   <td>
-                    <Link href={`/meet/${r.id}`}>
+                    <Link href={`/desk/women/${r.id}`}>
                       {r.first_name} {r.last_name}
                     </Link>
                     {r.status !== "active" && <div className="meta small">{statusLabel(r.status)}</div>}

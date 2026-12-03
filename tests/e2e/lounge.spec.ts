@@ -45,7 +45,7 @@ test("a sign in link works once", async ({ page, browser }) => {
 
 test("every room opens at 390px and follows the copy rules", async ({ page }) => {
   await signIn(page, JENNA);
-  const rooms = ["/", "/library", "/blueprint", "/table", "/table/ask", "/table/heart", "/wall", "/wall?kind=gratitude", "/book-club", "/meet", "/me"];
+  const rooms = ["/", "/library", "/blueprint", "/year", "/table", "/table/ask", "/table/heart", "/wall", "/wall?kind=gratitude", "/book-club", "/meet", "/me"];
   for (const room of rooms) {
     const res = await page.goto(`/lounge${room === "/" ? "" : room}`);
     expect(res?.status(), room).toBe(200);
@@ -109,6 +109,8 @@ test("Leah's Desk is Leah's alone", async ({ page }) => {
   await signIn(page, JENNA);
   const res = await page.goto("/lounge/desk");
   expect(page.url().endsWith("/lounge/desk") && res?.status() === 200).toBe(false);
+  await page.goto("/lounge/desk/women");
+  await expect(page).not.toHaveURL(/\/desk\/women/);
   await page.context().clearCookies();
 
   await signIn(page, LEAH);
@@ -116,6 +118,18 @@ test("Leah's Desk is Leah's alone", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Everything you need to care for the twenty." })).toBeVisible();
   await expect(page.getByText("The twenty", { exact: true })).toBeVisible();
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+
+  // Everyone's year, and a woman's year without the notes she kept to herself.
+  await page.getByRole("link", { name: "See everyone's year" }).click();
+  await expect(page.getByRole("heading", { name: "How the twenty are doing." })).toBeVisible();
+  const [jenna] = await db<{ id: string }[]>`select id from members where email = ${JENNA}`;
+  const kept = `A note Jenna keeps to herself ${Date.now()}`;
+  await db`insert into notes (member_id, month, body, shared_with_leah) values (${jenna.id}, 1, ${kept}, false)`;
+  await page.goto(`/lounge/desk/women/${jenna.id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jenna's year.");
+  expect(await page.content()).not.toContain(kept);
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  expect((await page.goto("/lounge/desk/women/not-a-woman"))?.status()).toBe(404);
 });
 
 test("works with a keyboard alone", async ({ page }) => {

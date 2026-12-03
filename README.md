@@ -58,9 +58,10 @@ src/lib/jobs.ts       Friday summary, session reminders, reply alerts
 src/lib/lifecycle.ts  the end of the year: open, read only, download only
 src/lib/typeset.ts    curly quotes for anything a woman or Leah typed
 src/lib/email/        email templates and sending (with a dedupe key per email)
-src/app/(lounge)/(rooms)/  the rooms every woman visits: Welcome, Library, My Blueprint, the Table, the Wall,
+src/app/(lounge)/(rooms)/  the rooms every woman visits: Welcome, Library, My Blueprint, My Year, the Table, the Wall,
                       Book Club, Meet the Twenty, Get to Know Me (they share a soft loading shimmer)
-src/app/(lounge)/desk/     Leah's Desk
+src/app/(lounge)/desk/     Leah's Desk, with Everyone's year (desk/women) and each woman's year (desk/women/[id])
+src/lib/data/progress.ts   how each woman's year is going, and what Leah may see of it
 src/app/(lounge)/private/  the Concierge Year's private line with Leah
 src/app/globals.css   the whole design system: colors, type, cards, motion
 src/app/api/          Stripe webhook, assessment results, cron
@@ -81,6 +82,20 @@ server before a single byte of the page is sent.
 - **Kind feedback**: saving, posting and sharing answer with a small note at the bottom of the screen, never a page reload.
 - **Keyboard and screen reader**: a skip link, a visible focus ring on every control, labelled charts, and switches that
   announce themselves as switches. The browser tests tab through Welcome to check.
+
+## Everyone's year, and My Year
+
+**Everyone's year** (in Leah's menu, and from the top of Leah's Desk) shows all twenty at a glance: how many have settled
+in (calendar, Get to Know Me, Library), chosen a one thing this month, joined Book Club and stopped by this week; then a row
+per woman with her first steps, her Blueprint, a dot for each month she chose a one thing, what she has shared at the Table
+and on the Wall, and her last visit. Leah can narrow it by level, or to **Might love a note** (no visit in two weeks).
+
+Each name opens **her year**: settling in, her Compass (with her first scores dashed in if she retook it), her Becoming
+Statement and true north, then month by month her one thing, Book Club and one action, notes she shared with Leah, and her
+posts and Wall items. Notes she keeps to herself never appear there.
+
+Each woman has the same picture of herself in **My Year** (in her menu, and from Welcome), with her private notes marked
+"Just for you". The privacy page tells her Leah sees how her year is going.
 
 ## The Concierge Year's private line
 
@@ -251,6 +266,8 @@ moment to fix the assessment's results email that failed to send earlier (that c
   `LEAH_SEES_ANONYMOUS_NAMES` in `src/lib/community.ts` lets Leah see the name (the spec's suggested answer).
 - "Hardest part" answers appear only when marked anonymous, only once there are at least three, never beside a name.
 - Her level, scores, Blueprint, private notes, email address and Becoming Scent answers are never shown to other women.
+- Leah's view of a woman's year leaves out every note she has not shared, and counts posts without her name only where
+  `LEAH_SEES_ANONYMOUS_NAMES` is on. The browser tests check a kept note never reaches Leah's page.
 - Hold in My Heart never appears in email beyond "New post in Hold in My Heart".
 - Photo uploads are resized to 2000px, turned upright, and stripped of location and camera details. 10 MB limit.
 

@@ -9,14 +9,19 @@ export const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Welcome", icon: "home" },
   { href: "/library", label: "The Library", icon: "library" },
   { href: "/blueprint", label: "My Blueprint", icon: "blueprint" },
+  { href: "/year", label: "My Year", icon: "year" },
   { href: "/table", label: "The Table", icon: "table" },
   { href: "/wall", label: "The Celebration Wall", icon: "wall" },
   { href: "/book-club", label: "Book Club", icon: "book" },
   { href: "/meet", label: "Meet the Twenty", icon: "meet" },
 ];
 
+const YEAR_HREF = "/year";
+
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  // Leah's Desk and Everyone's year are side by side, so each lights up on its own.
+  if (href === "/desk") return pathname === "/desk";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -24,7 +29,7 @@ export function SideNav({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: 
   const pathname = usePathname();
   return (
     <nav aria-label="Rooms" className="side-nav">
-      {NAV.map((n) => (
+      {NAV.filter((n) => !(isAdmin && n.href === YEAR_HREF)).map((n) => (
         <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
           <Icon name={n.icon} />
           {n.label}
@@ -43,10 +48,16 @@ export function SideNav({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: 
         </Link>
       ))}
       {isAdmin && (
-        <Link href="/desk" aria-current={isActive(pathname, "/desk") ? "page" : undefined}>
-          <Icon name="desk" />
-          Leah&apos;s Desk
-        </Link>
+        <>
+          <Link href="/desk/women" aria-current={isActive(pathname, "/desk/women") ? "page" : undefined}>
+            <Icon name="progress" />
+            Everyone&apos;s year
+          </Link>
+          <Link href="/desk" aria-current={isActive(pathname, "/desk") ? "page" : undefined}>
+            <Icon name="desk" />
+            Leah&apos;s Desk
+          </Link>
+        </>
       )}
     </nav>
   );
@@ -73,9 +84,15 @@ export function BottomBar({ isAdmin, extra }: { isAdmin: boolean; extra?: { href
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const more: { href: string; label: string; icon: IconName; count?: number }[] = [
+    ...(isAdmin ? [] : [{ href: YEAR_HREF, label: "My Year", icon: "year" as const }]),
     ...MORE,
     ...(extra ?? []),
-    ...(isAdmin ? [{ href: "/desk", label: "Leah's Desk", icon: "desk" as const }] : []),
+    ...(isAdmin
+      ? [
+          { href: "/desk/women", label: "Everyone's year", icon: "progress" as const },
+          { href: "/desk", label: "Leah's Desk", icon: "desk" as const },
+        ]
+      : []),
   ];
   const moreActive = more.some((m) => isActive(pathname, m.href));
   const moreCount = (extra ?? []).reduce((n, e) => n + (e.count ?? 0), 0);

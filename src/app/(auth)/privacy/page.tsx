@@ -45,6 +45,10 @@ export default function PrivacyPage() {
             name, so she can care for you.
           </p>
           <p>
+            <strong>Leah also sees how your year is going</strong>, the same picture you see in My Year: your first steps, your one thing each month, Book Club, and how
+            often you post and share. She never sees a note you keep to yourself.
+          </p>
+          <p>
             <strong>The person who looks after the site for Leah</strong> can reach the database to keep everything running. They don&apos;t read your words.
           </p>
         </section>

@@ -54,14 +54,54 @@ test("the preview bar shows each woman's view, and Leah's", async ({ page }) => 
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
 });
 
+test("Leah sees everyone's year, and never a note a woman kept to herself", async ({ page }) => {
+  const kept = "Home for dinner four nights a week by March"; // Jenna's own note, in the sample women
+  await page.goto("/lounge/preview/leah?to=/desk/women");
+  await expect(page.getByRole("heading", { name: "How the twenty are doing." })).toBeVisible();
+  await expect(page.locator("a.pr-row")).toHaveCount(20);
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await page.getByRole("link", { name: "Concierge Year", exact: true }).click();
+  await expect(page.locator("a.pr-row")).toHaveCount(3);
+
+  // One woman's whole year: what she shared, and nothing she kept.
+  await page.goto("/lounge/desk/women");
+  await page.locator("a.pr-row", { hasText: "Jenna Morales" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jenna's year.");
+  await expect(page.getByText("Settling in")).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  expect(await page.content()).not.toContain(kept);
+  await page.goto("/lounge/desk/women");
+  await page.locator("a.pr-row", { hasText: "Maria Santos" }).click();
+  await expect(page.getByText("The breathing practice is helping")).toBeVisible();
+  await expect(page.getByText("Shared with you").first()).toBeVisible();
+
+  // Jenna sees her own year, her kept note included, and not Leah's view of everyone.
+  await page.goto("/lounge/preview/jenna?to=/year");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your year, so far.");
+  await expect(page.getByText(kept)).toBeVisible();
+  await expect(page.getByText("Just for you").first()).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await page.goto("/lounge/desk/women");
+  await expect(page).not.toHaveURL(/\/desk\/women/);
+});
+
 test("every room opens in the preview at 390px", async ({ page }) => {
   await page.goto("/lounge/preview/jenna");
-  for (const room of ["/", "/library", "/blueprint", "/table", "/wall", "/book-club", "/meet", "/me"]) {
+  for (const room of ["/", "/library", "/blueprint", "/year", "/table", "/wall", "/book-club", "/meet", "/me"]) {
     const res = await page.goto(`/lounge${room === "/" ? "" : room}`);
     expect(res?.status(), room).toBe(200);
     await expect(page.locator("main h1").first(), room).toBeVisible();
     expect(copyProblems(await page.locator("body").innerText()), room).toEqual([]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `${room} scrolls sideways`).toBeLessThanOrEqual(1);
+  }
+  // And Leah's two views of the year.
+  await page.goto("/lounge/preview/leah?to=/desk/women");
+  await page.locator("a.pr-row").first().click();
+  await expect(page.locator("main h1").first()).toContainText("year");
+  for (const url of [page.url(), "/lounge/desk/women"]) {
+    await page.goto(url);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${url} scrolls sideways`).toBeLessThanOrEqual(1);
   }
 });
