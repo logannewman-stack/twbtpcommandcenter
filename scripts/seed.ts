@@ -6,13 +6,17 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 import sharp from "sharp";
+import { sslFor } from "../src/lib/db-ssl";
 import { loadEnv } from "./lib/load-env";
 import { samplePdf } from "./lib/pdf";
 
 loadEnv();
 const url = process.env.DATABASE_URL ?? "postgres://lounge:lounge@localhost:5432/owners_lounge";
-const sql = postgres(url, { prepare: false, onnotice: () => {} });
+const sql = postgres(url, { prepare: false, ssl: sslFor(url), onnotice: () => {} });
 const SAMPLE = process.argv.includes("--sample");
+if (SAMPLE && (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV || /supabase\.(co|com)/.test(url))) {
+  throw new Error("Refusing to load sample women into a production database.");
+}
 const libraryDirArg = process.argv.find((a) => a.startsWith("--library-dir="));
 
 // Imported after env is loaded so storage picks up STORAGE_PROVIDER.

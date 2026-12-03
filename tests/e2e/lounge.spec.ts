@@ -15,6 +15,13 @@ test("nothing inside is visible before signing in", async ({ page, request }) =>
   expect(res.headers()["x-robots-tag"]).toContain("noindex");
   const feed = await request.get("/lounge/calendar.ics?token=nope");
   expect(feed.status()).toBe(404);
+  // The site's own address opens into the Lounge, and the setup checklist says nothing private.
+  const root = await request.get("/", { maxRedirects: 0 });
+  expect(root.status()).toBe(307);
+  expect(root.headers()["location"]).toMatch(/\/lounge$/);
+  const status = await (await request.get("/lounge/api/status")).text();
+  expect(status).toContain("[ready]   Database: Connected.");
+  expect(status).not.toMatch(/@|postgres:|secret-0123/);
   await page.goto("/lounge/privacy");
   await expect(page.getByRole("heading", { name: "Your privacy, in plain words." })).toBeVisible();
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);

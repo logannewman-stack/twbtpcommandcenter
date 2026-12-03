@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "30mb",
     },
   },
+  async redirects() {
+    return [
+      // The Lounge's own address (twbtpcommandcenter.vercel.app) opens straight into the Lounge.
+      // On thewomanbehindthepractice.com the landing page owns "/", so this never applies there.
+      { source: "/", destination: "/lounge", basePath: false, permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

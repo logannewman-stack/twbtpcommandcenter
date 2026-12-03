@@ -109,44 +109,67 @@ Leah can still set any woman to Alumna to make her read only sooner. Leah's own 
 
 ## Going live
 
-### 1. Database and storage (Supabase)
+The site already deploys itself: the Vercel project **twbtpcommandcenter** builds every push to
+`claude/owners-lounge-build-spec-i5lopq` and puts it live at **https://twbtpcommandcenter.vercel.app/lounge**
+(the bare address forwards there). What it still needs are its accounts: a database, private file storage and email.
 
-1. Create a Supabase project (US region). In **Database, Connection string**, copy the **Transaction pooler** URI into `DATABASE_URL`.
-2. Run the migrations and the program content against it from your machine:
-   ```bash
-   DATABASE_URL="postgres://..." ADMIN_EMAIL="<Leah's sign in email>" npm run db:migrate
-   DATABASE_URL="postgres://..." ADMIN_EMAIL="<Leah's sign in email>" STORAGE_PROVIDER=supabase \
-     SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files
-   ```
-   `./library-files` holds the Library PDFs from the Drive folder, named as they are there (for example `The Joy List Challenge.pdf`).
-   The folder is ignored by git.
-3. In **Storage**, create a **private** bucket named `lounge-private` (or set `SUPABASE_BUCKET`). Never make it public.
-4. Daily backups are on for paid Supabase projects. Turn on point in time recovery if the budget allows.
+**Where it stands at any moment:** open **https://twbtpcommandcenter.vercel.app/lounge/api/status**. It lists each piece as
+`[ready]`, `[needed]` or `[later]`, and never shows a secret.
 
-The app talks to the database only from the server, with the service role. Row level security is not used, so the
+### 1. Database and private files (Supabase)
+
+1. Create a Supabase project (US region, the Pro plan for daily backups).
+2. **Connect** (top of the project), **Transaction pooler**: copy the connection string and put your database password in it.
+   That is `DATABASE_URL`.
+3. **Storage**, **New bucket**: name it `lounge-private` and leave **Public** off. Never make it public.
+4. **Project Settings, API**: copy the **Project URL** (`SUPABASE_URL`) and the **service_role** secret
+   (`SUPABASE_SERVICE_ROLE_KEY`). The service role key stays in Vercel only; it never reaches a browser.
+
+You don't need to run anything against the database. Every production deploy brings it up to date by itself
+(`scripts/vercel-build.ts`): new tables, the year's program, and Leah's account from `ADMIN_EMAIL`. It never loads the sample
+women and never overwrites what Leah has edited. If that step fails, the deploy stops and the live site stays as it was.
+
+The Library's PDFs: Leah adds each one in **Leah's Desk, Add to the Library** (or attaches a file to an item that is already
+there). To load them all at once from a computer instead:
+`DATABASE_URL=... STORAGE_PROVIDER=supabase SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files`
+(`./library-files` holds the PDFs from the Drive folder, named as they are there; the folder is ignored by git).
+
+The app talks to the database only from the server, over an encrypted connection. Row level security is not used, so the
 browser must never get a Supabase key; none is sent.
 
 ### 2. The site (Vercel)
 
-The Lounge is its own Vercel project, joined to the landing page as a **multi zone**: visitors only ever see
-`thewomanbehindthepractice.com/lounge`.
+1. In the Vercel project, **Settings, Environment Variables**, add these for **Production**:
 
-1. Import this repository as a new Vercel project. Set the environment variables from `.env.example` (production values).
-   `APP_URL` is `https://thewomanbehindthepractice.com`. Generate `APP_SECRET` and `CRON_SECRET` with `openssl rand -hex 32`.
-2. In the **landing page** project, send `/lounge` to this project. In its `next.config` add:
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | from Supabase, step 1.2 |
+   | `STORAGE_PROVIDER` | `supabase` |
+   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | from Supabase, step 1.4 |
+   | `APP_URL` | `https://twbtpcommandcenter.vercel.app` for now (no `/lounge`); `https://thewomanbehindthepractice.com` once step 2.3 is done |
+   | `APP_SECRET`, `CRON_SECRET` | two different long random strings (`openssl rand -hex 32`, or any password generator, 40 or more characters) |
+   | `ADMIN_EMAIL` | the email Leah will sign in with |
+   | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | see step 3 |
+
+2. **Deployments**, the newest one, **Redeploy**. Then open the status page; when it says "Ready. Leah can sign in.", Leah
+   signs in at `/lounge/login` with `ADMIN_EMAIL`.
+3. To serve it at `thewomanbehindthepractice.com/lounge`, add this to the **landing page** project's `next.config` (or the same
+   in its `vercel.json`), then change `APP_URL` as above and redeploy:
    ```js
    async rewrites() {
      return [
-       { source: "/lounge", destination: "https://<lounge-project>.vercel.app/lounge" },
-       { source: "/lounge/:path*", destination: "https://<lounge-project>.vercel.app/lounge/:path*" },
+       { source: "/lounge", destination: "https://twbtpcommandcenter.vercel.app/lounge" },
+       { source: "/lounge/:path*", destination: "https://twbtpcommandcenter.vercel.app/lounge/:path*" },
      ];
    }
    ```
-   (or the same in the landing page's `vercel.json`). Links between the two sites are plain `<a>` links.
-3. Crons: `vercel.json` runs `/lounge/api/cron/hourly` every hour. Hourly crons need a Vercel Pro plan. The job sends the
+   Links between the two sites are plain `<a>` links.
+4. Crons: `vercel.json` runs `/lounge/api/cron/hourly` every hour (hourly crons need Vercel Pro). The job sends the
    Friday summary at 6 a.m. in each woman's own time zone, the session reminder from 9 a.m. the day before, and reply alerts
    at most once an hour. Each email has a dedupe key, so a rerun never sends twice. To run a job by hand:
-   `curl -H "Authorization: Bearer $CRON_SECRET" https://thewomanbehindthepractice.com/lounge/api/cron/friday-summary`
+   `curl -H "Authorization: Bearer $CRON_SECRET" https://twbtpcommandcenter.vercel.app/lounge/api/cron/friday-summary`
+
+On the live site, email is never printed to the logs: until Resend is set up, emails are simply not sent.
 
 ### 3. Email (Resend)
 
