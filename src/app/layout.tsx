@@ -18,7 +18,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: { default: "The Owners' Lounge", template: "%s · The Owners' Lounge" },
+  title: { default: "The Owners’ Lounge", template: "%s · The Owners’ Lounge" },
   description: "The private home of The Woman Behind the Practice, 2027.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   appleWebApp: { capable: true, title: "The Lounge", statusBarStyle: "default" },

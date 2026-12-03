@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 // Lets a woman add The Owners' Lounge to her phone's home screen, where it opens like an app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "The Owners' Lounge",
+    name: "The Owners’ Lounge",
     short_name: "The Lounge",
     description: "The private home of The Woman Behind the Practice, 2027.",
     start_url: "/lounge",

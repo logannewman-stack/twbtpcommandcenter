@@ -10,7 +10,7 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
         <div>
           <p className="eyebrow">Leah Roling Coaching</p>
           <h1>
-            The Owners&apos; <em>Lounge</em>
+            The Owners&rsquo; <em>Lounge</em>
           </h1>
         </div>
         <p className="promise">A room of your own for the year, for the woman behind the practice. Twenty women, twelve Fridays, and nothing here is ever due.</p>
