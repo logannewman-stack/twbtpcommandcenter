@@ -71,7 +71,7 @@ export function FileUpload({
         const ready = await startUpload({ courseId, kind, name: file.name, size: file.size });
         if (!ready.ok) throw new Error(ready.error);
         await sendFile(ready.target.url, ready.target.headers, file, (pct) => set(file.name, { pct }));
-        const saved = await attachUpload({ lessonId, kind, path: ready.path, name: file.name.replace(/\.[^.]+$/, "") });
+        const saved = await attachUpload({ lessonId, kind, path: ready.path, name: file.name.replace(/\.[^.]+$/, ""), size: file.size });
         if (saved.error) throw new Error(saved.error);
         set(file.name, { pct: 100, done: true });
         added++;

@@ -258,13 +258,14 @@ function pathBelongs(path: string, courseId: string) {
 }
 
 /** Step two: the file arrived, so put it on the lesson. */
-export async function attachUpload(input: { lessonId: string; kind: "video" | "file"; path: string; name: string }): Promise<DeskState> {
+export async function attachUpload(input: { lessonId: string; kind: "video" | "file"; path: string; name: string; size?: number }): Promise<DeskState> {
   await requireAdmin();
   if (!isId(input.lessonId)) return { error: "Something went wrong." };
   const [l] = await sql<{ course_id: string; video_path: string | null }[]>`select course_id, video_path from course_lessons where id = ${input.lessonId}`;
   if (!l) return { error: "That lesson isn't here anymore." };
   if (!pathBelongs(input.path, l.course_id)) return { error: "Something went wrong with that upload." };
-  const size = await fileSize(input.path);
+  // The live preview can run on several servers, each with its own files, so there it takes the browser's word.
+  const size = (await fileSize(input.path)) ?? (env.demo && Number(input.size) > 0 ? Number(input.size) : null);
   if (size === null) return { error: "The file didn't arrive. Please try again." };
   if (input.kind === "video") {
     await sql`update course_lessons set video_path = ${input.path}, updated_at = now() where id = ${input.lessonId}`;
