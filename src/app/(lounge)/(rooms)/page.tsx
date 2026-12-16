@@ -96,10 +96,27 @@ export default async function WelcomePage() {
         <h1 className="page-title">
           {firstVisit ? "Welcome" : "Welcome back"}, <em>{me.first_name}</em>.
         </h1>
-        <p className="page-lede">
-          {thisMonth.one_line} Here&apos;s what&apos;s waiting for you this month. Nothing here is due. Take what you need and leave the rest.
-        </p>
+        {/* On her first visit Leah's welcome note stands in for the month greeting, which would repeat it. */}
+        {!welcomeNote && (
+          <p className="page-lede">
+            {thisMonth.one_line} Here&apos;s what&apos;s waiting for you this month. Nothing here is due. Take what you need and leave the rest.
+          </p>
+        )}
       </header>
+
+      {welcomeNote && (
+        <section className="card card--blush letter-card" aria-labelledby="welcome-note">
+          <p className="label" id="welcome-note">
+            A welcome from Leah
+          </p>
+          {welcomeNote.split(/\n\n+/).map((p, i) => (
+            <p key={i} className={i === 0 ? "card-title" : undefined} style={i === 0 ? { marginBottom: 12 } : undefined}>
+              {curly(p)}
+            </p>
+          ))}
+          <p className="signature">Leah</p>
+        </section>
+      )}
 
       <div className="grid grid-wide">
         <section className="card card--navy gathering" aria-labelledby="next-gathering">
@@ -174,20 +191,6 @@ export default async function WelcomePage() {
           </div>
         </section>
       </div>
-
-      {welcomeNote && (
-        <section className="card card--blush letter-card" aria-labelledby="welcome-note">
-          <p className="label" id="welcome-note">
-            A welcome from Leah
-          </p>
-          {welcomeNote.split(/\n\n+/).map((p, i) => (
-            <p key={i} className={i === 0 ? "card-title" : undefined} style={i === 0 ? { marginBottom: 12 } : undefined}>
-              {curly(p)}
-            </p>
-          ))}
-          <p className="signature">Leah</p>
-        </section>
-      )}
 
       {showGuide && <FirstVisitGuide calendarLinks={calendarLinks} done={done} />}
 

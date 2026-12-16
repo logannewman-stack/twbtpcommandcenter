@@ -237,6 +237,9 @@ test("the walkthrough opens once on her first visit and anytime she asks", async
   await page.reload();
   await expect(page.locator("main h1").first()).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
+  // Before the first gathering, Leah's welcome note stands in for the month greeting instead of repeating it.
+  await expect(page.getByRole("region", { name: "A welcome from Leah" })).toContainText("Nothing here is due");
+  await expect(page.locator(".page-lede")).toHaveCount(0);
 
   // Taken again from Get to Know Me, all the way to the end.
   await page.goto("/lounge/me?tour=1");

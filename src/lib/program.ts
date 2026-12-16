@@ -39,7 +39,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 2, theme: "Energy", themeTitle: "Energy: Having Something Left for Yourself",
-    oneLine: "February is about energy.", sessionDay: 19,
+    oneLine: "February is about energy: having something left for yourself.", sessionDay: 19,
     book: "Energy Leadership", bookAuthor: "Bruce D. Schneider", bonusBook: "Breath",
     blueprintPages: [
       { title: "The Energy Equation", page: 19 },
@@ -50,7 +50,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 3, theme: "Emotions", themeTitle: "Emotions: Feeling Better No Matter What",
-    oneLine: "March is about emotions.", sessionDay: 26,
+    oneLine: "March is about emotions: feeling better no matter what.", sessionDay: 26,
     book: "Permission to Feel", bookAuthor: "Marc Brackett", bonusBook: "The Body Keeps the Score",
     blueprintPages: [
       { title: "Emotions: RAP", page: 23 },
@@ -59,7 +59,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 4, theme: "Time", themeTitle: "Time: Making Room for Your Life",
-    oneLine: "April is about time.", sessionDay: 16,
+    oneLine: "April is about time: making room for your life.", sessionDay: 16,
     book: "Four Thousand Weeks", bookAuthor: "Oliver Burkeman", bonusBook: null,
     blueprintPages: [
       { title: "Your Relationship With Time", page: 28 },
@@ -68,7 +68,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 5, theme: "Decisions", themeTitle: "Decisions: Trusting Yourself",
-    oneLine: "May is about decisions.", sessionDay: 21,
+    oneLine: "May is about decisions: trusting yourself.", sessionDay: 21,
     book: "Decisive", bookAuthor: "Chip Heath and Dan Heath", bonusBook: null,
     blueprintPages: [
       { title: "The Decisions That Shaped You", page: 30 },
@@ -77,7 +77,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 6, theme: "Relationships", themeTitle: "Relationships: Loving Without Losing Yourself",
-    oneLine: "June is about relationships.", sessionDay: 18,
+    oneLine: "June is about relationships: loving without losing yourself.", sessionDay: 18,
     book: "Loving What Is", bookAuthor: "Byron Katie", bonusBook: "8 Rules of Love",
     blueprintPages: [
       { title: "Expectations and Manuals", page: 32 },
@@ -88,7 +88,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 7, theme: "Courage", themeTitle: "Courage: Becoming More of Yourself",
-    oneLine: "July is about courage.", sessionDay: 16,
+    oneLine: "July is about courage: becoming more of yourself.", sessionDay: 16,
     book: "The Magic of Surrender", bookAuthor: "Kute Blackson", bonusBook: null,
     blueprintPages: [
       { title: "The Beliefs Running the Program", page: 40 },
@@ -98,7 +98,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 8, theme: "Leadership", themeTitle: "Leadership: Leading Without Carrying Everything",
-    oneLine: "August is about leadership.", sessionDay: 20,
+    oneLine: "August is about leadership: leading without carrying everything.", sessionDay: 20,
     book: "The Energy Bus", bookAuthor: "Jon Gordon",
     bonusBook: "Replaceable; The 21 Irrefutable Laws of Leadership",
     blueprintPages: [
@@ -110,7 +110,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 9, theme: "Connection", themeTitle: "Connection: Being Present for Your Own Life",
-    oneLine: "September is about connection.", sessionDay: 17,
+    oneLine: "September is about connection: being present for your own life.", sessionDay: 17,
     book: "Atlas of the Heart", bookAuthor: "Brené Brown", bonusBook: null,
     blueprintPages: [
       { title: "The People Closest to You", page: 47 },
@@ -122,7 +122,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 10, theme: "Confidence", themeTitle: "Confidence: Having Your Own Back",
-    oneLine: "October is about confidence.", sessionDay: 15,
+    oneLine: "October is about confidence: having your own back.", sessionDay: 15,
     book: "The Confidence Code", bookAuthor: "Katty Kay and Claire Shipman", bonusBook: null,
     blueprintPages: [
       { title: "Give Yourself a Chance", page: 55 },
@@ -132,7 +132,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 11, theme: "Purpose", themeTitle: "Purpose: Living What Matters",
-    oneLine: "November is about purpose.", sessionDay: 19,
+    oneLine: "November is about purpose: living what matters.", sessionDay: 19,
     book: "The Go-Giver", bookAuthor: "Bob Burg and John David Mann", bonusBook: null,
     blueprintPages: [
       { title: "What Matters to You", page: 58 },
@@ -142,7 +142,7 @@ export const PROGRAM_MONTHS: ProgramMonth[] = [
   },
   {
     month: 12, theme: "Integration", themeTitle: "Integration: The Life You're Learning to Love",
-    oneLine: "December is about integration.", sessionDay: 17,
+    oneLine: "December is about integration: the life you’re learning to love.", sessionDay: 17,
     book: "Bending Reality", bookAuthor: null, bonusBook: null,
     blueprintPages: [
       { title: "Looking Back on 2027", page: 61 },
