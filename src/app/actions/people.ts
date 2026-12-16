@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createLoginLink, requireAdmin } from "@/lib/auth";
+import { createLoginLink, isLeah, requireAdmin, requireLeah } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { tellPeopleAboutCourse } from "@/lib/data/course-mail";
 import { getMember, createMember, sendInvitation } from "@/lib/data/members";
@@ -157,9 +157,10 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
  * herself, by text or from her own inbox. It opens the page where they choose a password.
  */
 export async function joinLinkFor(memberId: string): Promise<{ ok: boolean; link?: string; error?: string }> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const member = await getMember(memberId);
-  if (!member || member.role === "admin") return { ok: false, error: "We couldn't find them." };
+  // A join link signs someone in, so only Leah makes one for her team, and nobody for an admin who sees everything.
+  if (!member || (member.role === "admin" && !(member.team && isLeah(me)))) return { ok: false, error: "We couldn't find them." };
   if (member.status === "paused") return { ok: false, error: `${member.first_name} is paused. Unpause them first.` };
   const link = await createLoginLink(member.id, "invitation");
   await sql`update members set invited_at = coalesce(invited_at, now()) where id = ${member.id}`;
@@ -198,4 +199,57 @@ export async function welcomeToLounge(_prev: DeskState, form: FormData): Promise
   refresh();
   revalidatePath("/", "layout");
   return { ok: true, message: `${member.first_name} is in the Owners' Lounge now, with her courses still waiting.` };
+}
+
+// Leah's team ------------------------------------------------------------------------------------
+
+/**
+ * Adds someone to Leah's team: they see Leah's Desk, Courses, and People and invitations, but not
+ * the Concierge private lines, notes shared with Leah, or the names on posts made without a name.
+ */
+export async function addTeammate(_prev: DeskState, form: FormData): Promise<DeskState> {
+  await requireLeah();
+  const first = z.string().trim().min(1).max(60).safeParse(form.get("first_name"));
+  if (!first.success) return { error: "Please add a first name." };
+  const last = z.string().trim().max(60).parse(form.get("last_name") ?? "");
+  const email = z.string().trim().toLowerCase().email().safeParse(form.get("email"));
+  if (!email.success) return { error: "Please check the email." };
+  const [existing] = await sql<{ id: string; role: string; team: boolean; first_name: string }[]>`
+    select id, role, team, first_name from members where lower(email) = ${email.data}`;
+  if (existing && existing.role !== "admin") {
+    return { error: `${existing.first_name} already has an account with that email as a ${existing.role === "client" ? "course client" : "Lounge member"}. Use a different email for the team.` };
+  }
+  if (existing && !existing.team) return { error: "That email already sees everything." };
+  let id = existing?.id;
+  if (!id) {
+    const [row] = await sql<{ id: string }[]>`
+      insert into members (first_name, last_name, email, role, team, level, status)
+      values (${first.data}, ${last}, ${email.data}, 'admin', true, 'concierge', 'invited')
+      returning id`;
+    id = row.id;
+    await sql`insert into notification_settings (member_id) values (${id}) on conflict do nothing`;
+  } else {
+    await sql`update members set status = case when status = 'paused' then 'active' else status end where id = ${id}`;
+  }
+  let message = `${first.data} is on your team.`;
+  if (form.get("send") === "on") {
+    if (!env.canSendEmail) message += " Email isn't set up yet, so use Copy join link and send it yourself.";
+    else {
+      const m = await getMember(id);
+      message += m && (await sendInvitation(m)) ? " Their invitation is on its way." : " The invitation didn't go out; use Copy join link.";
+    }
+  }
+  refresh();
+  return { ok: true, message };
+}
+
+/** Takes someone off the team: they can't sign in any more. Nothing they did is removed. */
+export async function pauseTeammate(memberId: string): Promise<DeskState> {
+  await requireLeah();
+  const m = await getMember(memberId);
+  if (!m || m.role !== "admin" || !m.team) return { error: "We couldn't find them on your team." };
+  await sql`update members set status = 'paused' where id = ${m.id}`;
+  await sql`delete from sessions where member_id = ${m.id}`;
+  refresh();
+  return { ok: true, message: `${m.first_name} is off the team and can't sign in. Add them again anytime.` };
 }

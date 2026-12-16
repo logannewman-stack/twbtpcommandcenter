@@ -7,7 +7,8 @@ import type { Member } from "../types";
 export type PrivateMessage = { id: string; member_id: string; from_leah: boolean; body: string; created_at: Date; read_at: Date | null };
 
 /** Unread messages for the menu badge: Leah's replies for her, or new notes from every line for Leah. */
-export async function privateLineUnread(viewer: Pick<Member, "id" | "role">): Promise<number> {
+export async function privateLineUnread(viewer: Pick<Member, "id" | "role" | "team">): Promise<number> {
+  if (viewer.role === "admin" && viewer.team) return 0; // the team never reads the private lines
   const [{ n }] =
     viewer.role === "admin"
       ? await sql<{ n: number }[]>`select count(*)::int as n from private_messages where not from_leah and read_at is null`

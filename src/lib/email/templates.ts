@@ -155,6 +155,39 @@ export function courseInvitationEmail(p: { firstName: string; email: string; lin
   };
 }
 
+/** Someone joining Leah's team: what they'll help with, and what stays Leah's alone. */
+export function teamInvitationEmail(p: { firstName: string; email: string; link: string }): Rendered {
+  const body =
+    para(`Hi ${esc(p.firstName)},`) +
+    para("Leah has added you to her team for The Owners&rsquo; Lounge. You&rsquo;ll see Leah&rsquo;s Desk, Courses, and People and invitations, so you can help with uploads, invitations and the Library.") +
+    para("A few things stay Leah&rsquo;s alone: the Concierge private lines, notes the women share with her, and the names on posts made without a name.") +
+    para("To come in, choose your password with the button below. After that, sign in anytime with your username and password.") +
+    usernameBox(p.email) +
+    linkNote();
+  return {
+    subject: "You're on Leah's team for The Owners' Lounge",
+    html: layout({
+      eyebrow: "The Owners’ Lounge",
+      heading: `Welcome to the team, ${p.firstName}.`,
+      bodyHtml: body,
+      button: { text: "Choose my password", href: p.link },
+      footerNote: "You're getting this because Leah added you to her team.",
+    }),
+    text: textBlock([
+      `Hi ${p.firstName},`,
+      "",
+      "Leah has added you to her team for The Owners' Lounge. You'll see Leah's Desk, Courses, and People and invitations.",
+      "The Concierge private lines, notes the women share with Leah, and the names on posts made without a name stay Leah's alone.",
+      "",
+      "To come in, choose your password here:",
+      p.link,
+      "",
+      `Your username: ${p.email}`,
+      `After that, sign in anytime at ${loungeUrl("/login")}`,
+    ]),
+  };
+}
+
 /** A new course for someone who already has her password. */
 export function courseReadyEmail(p: { firstName: string; title: string; href: string }): Rendered {
   const body =

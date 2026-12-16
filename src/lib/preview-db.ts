@@ -7,7 +7,7 @@ import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import postgres from "postgres";
 import { parseAdminEmails } from "./env";
-import { PREVIEW_ADMIN_EMAIL } from "./preview";
+import { PREVIEW_ADMIN_EMAIL, PREVIEW_TEAM } from "./preview";
 
 type Address = { host: string; port: number };
 
@@ -83,7 +83,7 @@ async function prepare(sql: postgres.Sql): Promise<void> {
   const quiet = () => {};
   await runMigrations(sql, quiet);
   await sameIdsEverywhere(sql);
-  await seedProgram(sql, parseAdminEmails(PREVIEW_ADMIN_EMAIL), quiet);
+  await seedProgram(sql, parseAdminEmails(PREVIEW_ADMIN_EMAIL), quiet, parseAdminEmails(PREVIEW_TEAM, { firstIsLeah: false }));
 }
 
 /**

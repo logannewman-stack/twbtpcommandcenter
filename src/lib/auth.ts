@@ -139,6 +139,20 @@ export async function requireAdmin(): Promise<Member> {
 }
 
 /**
+ * Leah herself (or anyone in ADMIN_EMAIL): an admin who is not on the team. Only she reads the
+ * Concierge private lines, the notes women share with her, and the names on posts made without a name.
+ */
+export function isLeah(m: Pick<Member, "role" | "team"> | null | undefined): boolean {
+  return !!m && m.role === "admin" && !m.team;
+}
+
+export async function requireLeah(): Promise<Member> {
+  const m = await requireAdmin();
+  if (!isLeah(m)) redirect("/desk");
+  return m;
+}
+
+/**
  * Members who have moved to alumna can look and download, but not post. When the year wraps on
  * January 1 everyone moves there on their own, and 90 days later the Lounge becomes a download page.
  */

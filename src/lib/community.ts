@@ -9,7 +9,7 @@ import { room as roomInfo } from "./program";
 /** Open question in the spec (Section 16). Suggested answer: Leah only. Set false for "no one". */
 export const LEAH_SEES_ANONYMOUS_NAMES = true;
 
-export type Viewer = { id: string; role: "member" | "admin" | "client" };
+export type Viewer = { id: string; role: "member" | "admin" | "client"; team?: boolean };
 
 export type AuthorRow = {
   member_id: string;
@@ -95,7 +95,7 @@ function authorOf(r: AuthorRow): NonNullable<ViewAuthor> {
 
 /** May this viewer see who wrote an anonymous post? */
 export function seesAnonymousName(viewer: Viewer, authorId: string): boolean {
-  return viewer.id === authorId || (viewer.role === "admin" && LEAH_SEES_ANONYMOUS_NAMES);
+  return viewer.id === authorId || (viewer.role === "admin" && !viewer.team && LEAH_SEES_ANONYMOUS_NAMES);
 }
 
 function reactionView(

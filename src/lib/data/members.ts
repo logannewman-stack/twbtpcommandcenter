@@ -3,7 +3,7 @@ import { sql } from "../db";
 import { env, loungeUrl } from "../env";
 import { createLoginLink } from "../auth";
 import { sendEmail } from "../email/send";
-import { courseInvitationEmail, invitationEmail } from "../email/templates";
+import { courseInvitationEmail, invitationEmail, teamInvitationEmail } from "../email/templates";
 import { courseTitlesFor } from "./courses";
 import type { Member } from "../types";
 
@@ -61,6 +61,9 @@ export async function hasAssessment(memberId: string): Promise<boolean> {
 /** The invitation for her, with a fresh link to choose her password (the email Leah sends, or the link she copies). */
 export async function invitationFor(member: Member): Promise<{ link: string; mail: ReturnType<typeof invitationEmail>; kind: "invitation" | "course_invitation" }> {
   const link = await createLoginLink(member.id, "invitation");
+  if (member.role === "admin") {
+    return { link, kind: "invitation", mail: teamInvitationEmail({ firstName: member.first_name, email: member.email, link }) };
+  }
   if (member.role === "client") {
     const courses = await courseTitlesFor(member);
     return { link, kind: "course_invitation", mail: courseInvitationEmail({ firstName: member.first_name, email: member.email, link, courses }) };

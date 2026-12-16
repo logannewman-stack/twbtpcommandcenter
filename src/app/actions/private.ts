@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canWrite, requireMember } from "@/lib/auth";
+import { canWrite, isLeah as isLeahAccount, requireMember } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { loungeUrl } from "@/lib/env";
 import { sendEmail } from "@/lib/email/send";
@@ -17,7 +17,8 @@ export async function sendPrivateMessage(_prev: LineState, form: FormData): Prom
   const me = await requireMember();
   const body = z.string().trim().min(1).max(4000).safeParse(form.get("body"));
   if (!body.success) return { error: "Write a few words first." };
-  const isLeah = me.role === "admin";
+  if (me.role === "admin" && me.team) return { error: "The private lines are for Leah alone." };
+  const isLeah = isLeahAccount(me);
 
   let lineOwner: Member | undefined;
   if (isLeah) {
@@ -44,7 +45,7 @@ export async function sendPrivateMessage(_prev: LineState, form: FormData): Prom
         ...privateLineEmail({ toFirstName: lineOwner.first_name, fromName: "Leah", toLeah: false, href: loungeUrl("/private") }),
       });
     } else {
-      const [leah] = await sql<{ id: string; email: string; first_name: string }[]>`select id, email, first_name from members where role = 'admin' order by created_at limit 1`;
+      const [leah] = await sql<{ id: string; email: string; first_name: string }[]>`select id, email, first_name from members where role = 'admin' and not team order by created_at limit 1`;
       if (leah) {
         await sendEmail({
           to: leah.email,
@@ -61,7 +62,7 @@ export async function sendPrivateMessage(_prev: LineState, form: FormData): Prom
 
 export async function saveLineNote(_prev: LineState, form: FormData): Promise<LineState> {
   const me = await requireMember();
-  if (me.role !== "admin") return { error: "Only Leah can change this." };
+  if (!isLeahAccount(me)) return { error: "Only Leah can change this." };
   const note = z.string().trim().max(300).parse(form.get("note") ?? "");
   await setSetting("private_line_note", note);
   revalidatePath("/private");

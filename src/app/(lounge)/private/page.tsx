@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { canWrite, requireMember } from "@/lib/auth";
+import { canWrite, isLeah, requireMember } from "@/lib/auth";
 import { getSetting } from "@/lib/data/program-data";
 import { allLines, markRead, thread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
@@ -22,6 +22,7 @@ export default async function PrivatePage() {
   const me = await requireMember();
   const note = await getSetting<string>("private_line_note", DEFAULT_NOTE);
   const today = now();
+  if (me.role === "admin" && !isLeah(me)) redirect("/desk");
 
   if (me.role === "admin") {
     const lines = await allLines();

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireLeah } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { markRead, thread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
@@ -14,7 +14,7 @@ import { Thread } from "../Thread";
 export const metadata: Metadata = { title: "Private line" };
 
 export default async function LinePage({ params }: { params: Promise<{ member: string }> }) {
-  const me = await requireAdmin();
+  const me = await requireLeah();
   const { member } = await params;
   if (!/^[0-9a-f-]{36}$/.test(member)) notFound();
   const [her] = await sql<Member[]>`select * from members where id = ${member} and level = 'concierge'`;

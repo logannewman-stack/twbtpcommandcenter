@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { isLeah, requireAdmin } from "@/lib/auth";
 import { getMonths } from "@/lib/data/program-data";
 import { womanYear } from "@/lib/data/progress";
 import { levelLabel, seasonOf } from "@/lib/program";
@@ -23,7 +23,7 @@ export default async function HerYearPage({ params }: { params: Promise<{ id: st
   const tz = me.time_zone;
   const today = now();
   const month = programMonth(today, tz);
-  const year = await womanYear(id, "leah", seasonOf(month));
+  const year = await womanYear(id, isLeah(me) ? "leah" : "team", seasonOf(month));
   if (!year) notFound();
   const months = await getMonths();
   const s = year.summary;
@@ -59,7 +59,7 @@ export default async function HerYearPage({ params }: { params: Promise<{ id: st
           <Link className="btn" href={`/meet/${s.id}`}>
             Her Get to Know Me
           </Link>
-          {s.level === "concierge" && (
+          {s.level === "concierge" && isLeah(me) && (
             <Link className="btn" href={`/private/${s.id}`}>
               <Icon name="letter" />
               Your private line

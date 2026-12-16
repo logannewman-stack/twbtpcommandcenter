@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "The Table" };
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireMember();
   const { id } = await params;
-  const data = await getPost({ id: me.id, role: me.role }, id);
+  const data = await getPost({ id: me.id, role: me.role, team: me.team }, id);
   if (!data) notFound();
   const { post, replies } = data;
   const today = now();

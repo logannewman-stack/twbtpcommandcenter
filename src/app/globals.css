@@ -5881,3 +5881,29 @@ details.card.disclosure > summary strong {
   line-height: 1.1;
   color: var(--navy);
 }
+
+/* Leah's team on People and invitations */
+.team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.team-row:last-child {
+  border-bottom: 0;
+}
+.team-row .people-who {
+  flex: 1 1 220px;
+}
+.team-row .people-actions {
+  margin-left: auto;
+}

@@ -10,6 +10,8 @@ export type Member = {
   status: "invited" | "active" | "paused" | "alumna";
   /** "client": takes Leah's courses, not in the Owners' Lounge. */
   role: "member" | "admin" | "client";
+  /** An admin on Leah's team: sees Leah's Desk, not what the women address to Leah herself. */
+  team: boolean;
   time_zone: string;
   joined_at: Date;
   last_seen_at: Date | null;

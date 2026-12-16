@@ -12,7 +12,8 @@ import { programMonth } from "@/lib/time";
 import type { Member } from "@/lib/types";
 
 /** Who is looking: Leah (or her team) sees her; she sees herself. */
-export type Lens = "leah" | "self";
+/** Whose eyes: hers ("self"), Leah's, or Leah's team's (no notes, no private line, no posts without her name). */
+export type Lens = "leah" | "self" | "team";
 
 export type FirstSteps = { calendar: Date | null; profile: boolean; library: Date | null };
 
@@ -54,7 +55,8 @@ const profileStarted = () => sql`(
     or p.birthday_month is not null or p.kids_count is not null or p.years_in_dentistry is not null))`;
 
 function summaries(where: ReturnType<typeof profileStarted>, lens: Lens) {
-  const seesAnon = lens === "self" || LEAH_SEES_ANONYMOUS_NAMES;
+  const seesAnon = lens === "self" || (lens === "leah" && LEAH_SEES_ANONYMOUS_NAMES);
+  const seesNotes = lens !== "team";
   return sql<SummaryRow[]>`
     select m.id, m.honorific, m.first_name, m.last_name, m.level, m.status, m.photo_path, m.time_zone, m.joined_at, m.last_seen_at,
       m.calendar_fetched_at, m.library_seen_at,
@@ -68,7 +70,7 @@ function summaries(where: ReturnType<typeof profileStarted>, lens: Lens) {
       (select count(*)::int from replies r where r.member_id = m.id and not r.hidden
          and (${seesAnon} or not exists (select 1 from posts pp where pp.id = r.post_id and pp.anonymous and pp.member_id = r.member_id))) as replies,
       (select count(*)::int from wall_items w where w.member_id = m.id and not w.hidden) as wall,
-      (select count(*)::int from notes n where n.member_id = m.id and n.shared_with_leah and length(trim(n.body)) > 0) as notes_shared
+      (select count(*)::int from notes n where ${seesNotes} and n.member_id = m.id and n.shared_with_leah and length(trim(n.body)) > 0) as notes_shared
     from members m
     left join blueprints b on b.member_id = m.id
     left join profiles p on p.member_id = m.id
@@ -104,8 +106,8 @@ function shape(r: SummaryRow): WomanSummary {
 }
 
 /** Every woman in the program (not the team), for Leah's view of everyone. */
-export async function everyonesYear(): Promise<WomanSummary[]> {
-  return (await summaries(sql`true`, "leah")).map(shape);
+export async function everyonesYear(lens: Lens = "leah"): Promise<WomanSummary[]> {
+  return (await summaries(sql`true`, lens)).map(shape);
 }
 
 export function settledIn(s: FirstSteps): number {
@@ -158,7 +160,7 @@ export async function womanYear(id: string, lens: Lens, season: number): Promise
   if (!row) return null;
   const summary = shape(row);
   const tz = summary.time_zone;
-  const seesAnon = lens === "self" || LEAH_SEES_ANONYMOUS_NAMES;
+  const seesAnon = lens === "self" || (lens === "leah" && LEAH_SEES_ANONYMOUS_NAMES);
 
   const scores = await sql<ScoreRow[]>`
     select taken_at, energy, emotional, decision, leadership, relationship from assessments where member_id = ${id} order by taken_at`;
@@ -172,7 +174,7 @@ export async function womanYear(id: string, lens: Lens, season: number): Promise
     select month, opted_in, one_action, told_someone from book_club where member_id = ${id}`;
   const notes = await sql<{ month: number; body: string; shared_with_leah: boolean; updated_at: Date }[]>`
     select month, body, shared_with_leah, updated_at from notes
-    where member_id = ${id} and length(trim(body)) > 0 and (${lens === "self"} or shared_with_leah)
+    where member_id = ${id} and length(trim(body)) > 0 and (${lens === "self"} or (${lens === "leah"} and shared_with_leah))
     order by updated_at`;
 
   const posts = await sql<{ id: string; room: string; body: string; anonymous: boolean; created_at: Date; replies: number }[]>`
@@ -203,7 +205,7 @@ export async function womanYear(id: string, lens: Lens, season: number): Promise
   });
 
   let privateLine: WomanYear["privateLine"] = null;
-  if (summary.level === "concierge") {
+  if (summary.level === "concierge" && lens !== "team") {
     const [pl] = await sql<{ n: number; last: Date | null }[]>`
       select count(*)::int as n, max(created_at) as last from private_messages where member_id = ${id}`;
     privateLine = { messages: pl.n, lastAt: pl.last };

@@ -20,7 +20,8 @@ export type TeamAdmin = { email: string; firstName: string; lastName: string };
  * separated by commas: `leah@example.com, Logan Newman <logan@example.com>`.
  * The first is Leah. Anyone else is named as written, or from the start of their email.
  */
-export function parseAdminEmails(value: string | undefined): TeamAdmin[] {
+export function parseAdminEmails(value: string | undefined, opts: { firstIsLeah?: boolean } = {}): TeamAdmin[] {
+  const firstIsLeah = opts.firstIsLeah ?? true;
   const out: TeamAdmin[] = [];
   for (const [i, raw] of (value ?? "").split(",").entries()) {
     const part = raw.trim();
@@ -31,7 +32,7 @@ export function parseAdminEmails(value: string | undefined): TeamAdmin[] {
     let [firstName, ...rest] = (m?.[1] ?? "").trim().split(/\s+/).filter(Boolean);
     let lastName = rest.join(" ");
     if (!firstName) {
-      if (out.length === 0 && i === 0) [firstName, lastName] = ["Leah", "Roling"];
+      if (firstIsLeah && out.length === 0 && i === 0) [firstName, lastName] = ["Leah", "Roling"];
       else {
         const word = email.split("@")[0].split(/[^a-z]+/i)[0] || "Team";
         [firstName, lastName] = [word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(), ""];
@@ -99,6 +100,14 @@ export const env = {
   /** Leah first, then anyone else who sees everything. */
   get admins(): TeamAdmin[] {
     return parseAdminEmails(read("ADMIN_EMAIL"));
+  },
+  /**
+   * TEAM_EMAIL: people who help Leah run the Lounge (same format as ADMIN_EMAIL). They see Leah's
+   * Desk, Courses and People, but not the private lines, notes shared with Leah, or anonymous names.
+   * Someone in both lists is on the team.
+   */
+  get team(): TeamAdmin[] {
+    return parseAdminEmails(read("TEAM_EMAIL"), { firstIsLeah: false });
   },
   /**
    * A shared password for signing in at /lounge/auth/pass without email, for the people in

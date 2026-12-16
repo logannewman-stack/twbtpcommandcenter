@@ -43,7 +43,12 @@ async function uploadLibrary(dir: string) {
 }
 
 async function main() {
-  await seedProgram(sql, parseAdminEmails(process.env.ADMIN_EMAIL || (SAMPLE ? "leah@example.com" : "")));
+  await seedProgram(
+    sql,
+    parseAdminEmails(process.env.ADMIN_EMAIL || (SAMPLE ? "leah@example.com" : "")),
+    console.log,
+    parseAdminEmails(process.env.TEAM_EMAIL || (SAMPLE ? "Sam Rivers <sam.team@example.com>" : ""), { firstIsLeah: false }),
+  );
   const { ensureBucket } = await storage();
   console.log(await ensureBucket());
   if (libraryDirArg) await uploadLibrary(libraryDirArg.split("=")[1]);

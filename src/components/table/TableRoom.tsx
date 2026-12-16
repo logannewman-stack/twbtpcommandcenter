@@ -9,7 +9,7 @@ import { PostCard } from "./PostCard";
 import { TableSide } from "./TableSide";
 
 export async function TableRoom({ me, roomKey }: { me: Member; roomKey: string | null }) {
-  const posts = await listPosts({ id: me.id, role: me.role }, roomKey);
+  const posts = await listPosts({ id: me.id, role: me.role, team: me.team }, roomKey);
   const info = roomKey ? roomInfo(roomKey) : null;
   const writable = canWrite(me);
   const today = now();

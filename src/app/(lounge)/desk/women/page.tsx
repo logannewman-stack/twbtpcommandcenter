@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { isLeah, requireAdmin } from "@/lib/auth";
 import { getMonths } from "@/lib/data/program-data";
 import { everyonesYear, oneThingTitle, settledIn, type WomanSummary } from "@/lib/data/progress";
 import { LEVELS, MONTH_NAMES, levelLabel } from "@/lib/program";
@@ -26,7 +26,7 @@ export default async function EveryonesYearPage({ searchParams }: { searchParams
   const month = programMonth(today, tz);
   const monthName = MONTH_NAMES[month - 1];
   const months = await getMonths();
-  const all = await everyonesYear();
+  const all = await everyonesYear(isLeah(me) ? "leah" : "team");
   const current = all.filter((w) => w.status === "active" || w.status === "invited");
 
   const fourteen = new Date(today.getTime() - 14 * 86_400_000);

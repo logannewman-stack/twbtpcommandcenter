@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resendInvitation } from "@/app/actions/desk";
-import { updateClient, welcomeToLounge } from "@/app/actions/people";
-import { requireAdmin } from "@/lib/auth";
+import { addTeammate, pauseTeammate, updateClient, welcomeToLounge } from "@/app/actions/people";
+import { isLeah, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
 import { LEVELS, levelLabel } from "@/lib/program";
@@ -60,6 +60,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     waiting: all.filter((p) => !joined(p) && p.status !== "paused").length,
   } as Record<string, number>;
   const emailReady = env.canSendEmail;
+  const leah = isLeah(me);
+  const team = await sql<{ id: string; first_name: string; last_name: string; email: string; team: boolean; status: string; last_seen_at: Date | null; has_password: boolean }[]>`
+    select m.id, m.first_name, m.last_name, m.email, m.team, m.status, m.last_seen_at,
+      exists (select 1 from member_passwords p where p.member_id = m.id) as has_password
+    from members m where m.role = 'admin'
+    order by m.team, m.status = 'paused', m.created_at`;
   const preselect = courses.some((c) => c.id === course) ? [course] : [];
 
   return (
@@ -211,6 +217,77 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               );
             })}
           </ul>
+        )}
+      </section>
+
+      <section className="card stack-sm" aria-labelledby="team">
+        <p className="label" id="team">
+          Your team
+        </p>
+        <p className="small" style={{ margin: 0 }}>
+          Your team sees Leah&apos;s Desk, Courses, and People and invitations, so they can help with uploads, invitations and the Library. The
+          Concierge private lines, notes shared with you, and the names on posts made without a name stay yours alone.
+        </p>
+        <ul className="team-list">
+          {team.map((t) => {
+            const name = `${t.first_name} ${t.last_name}`.trim();
+            const state =
+              t.status === "paused"
+                ? "Off the team"
+                : t.has_password || (env.demo && t.status === "active")
+                  ? t.last_seen_at
+                    ? `Seen ${timeAgo(t.last_seen_at, now(), tz)}`
+                    : "Joined"
+                  : "Invited, not in yet";
+            return (
+              <li key={t.id} className="team-row">
+                <span className="people-who">
+                  <strong>
+                    {name}
+                    {t.id === me.id ? " (you)" : ""}
+                  </strong>
+                  <span className="small">{t.email}</span>
+                </span>
+                <span className="row" style={{ gap: 6 }}>
+                  <span className={`tag ${t.team ? "" : "tag--navy"}`}>{t.team ? "Team" : "Sees everything"}</span>
+                  <span className="tag">{state}</span>
+                </span>
+                {leah && t.team && t.status !== "paused" && (
+                  <span className="people-actions">
+                    <CopyJoinLink memberId={t.id} name={t.first_name} />
+                    <DeskButton run={pauseTeammate.bind(null, t.id)} label="Take off the team" confirmText={`Take ${t.first_name} off your team? They won't be able to sign in.`} />
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {leah && (
+          <details className="people-edit">
+            <summary className="small">Add someone to your team</summary>
+            <div style={{ paddingTop: 12 }}>
+              <DeskForm action={addTeammate} submit="Add to my team" clearOnSave>
+                <div className="grid grid-2">
+                  <label className="field">
+                    <span>First name</span>
+                    <input type="text" name="first_name" required maxLength={60} />
+                  </label>
+                  <label className="field">
+                    <span>Last name</span>
+                    <input type="text" name="last_name" maxLength={60} />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>Email (their username)</span>
+                  <input type="email" name="email" required />
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="send" defaultChecked />
+                  <span>Email their invitation now</span>
+                </label>
+              </DeskForm>
+            </div>
+          </details>
         )}
       </section>
     </div>

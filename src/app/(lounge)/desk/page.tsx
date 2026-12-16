@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { isLeah, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { getMonths, getSetting } from "@/lib/data/program-data";
 import { buildFridaySummary } from "@/lib/data/summary";
@@ -48,6 +48,7 @@ const GTKM_FIELDS = 14;
 
 export default async function DeskPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
   const me = await requireAdmin();
+  const leah = isLeah(me);
   const { preview } = await searchParams;
   const tz = me.time_zone;
   const today = now();
@@ -98,7 +99,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
     .filter((x) => x.at)
     .sort((a, b) => a.at!.i - b.at!.i);
 
-  const heart = await listPosts({ id: me.id, role: "admin" }, "heart", 12);
+  const heart = await listPosts({ id: me.id, role: "admin", team: me.team }, "heart", 12);
   const hidden = await sql<{ kind: string; id: string; post_id: string; body: string; first_name: string; created_at: Date }[]>`
     (select 'post' as kind, p.id, p.id as post_id, p.body, m.first_name, p.created_at from posts p join members m on m.id = p.member_id where p.hidden)
     union all
@@ -107,7 +108,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
   const sharedNotes = await sql<{ id: string; month: number; body: string; updated_at: Date; first_name: string; last_name: string }[]>`
     select n.id, n.month, n.body, n.updated_at, m.first_name, m.last_name from notes n join members m on m.id = n.member_id
-    where n.shared_with_leah and length(trim(n.body)) > 0 order by n.updated_at desc limit 20`;
+    where ${leah} and n.shared_with_leah and length(trim(n.body)) > 0 order by n.updated_at desc limit 20`;
 
   const library = await sql<LibraryItem[]>`select * from library_items order by group_key, sort, title`;
   const defaultJoin = await getSetting<string>("default_join_link", "");
@@ -162,7 +163,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       <header className="page-head">
         <p className="label">Leah&apos;s Desk</p>
         <h1 className="page-title">Everything you need to care for the twenty.</h1>
-        <p className="page-lede">Only you see this page.</p>
+        <p className="page-lede">{leah ? "Only you and your team see this page." : "Leah and her team see this page. Private lines and notes shared with Leah stay hers."}</p>
         <div className="row" style={{ marginTop: 18 }}>
           <Link className="btn btn--primary" href="/desk/women">
             <Icon name="progress" />
@@ -204,13 +205,23 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           </div>
           <div className="stat-label">Blueprints ready</div>
         </div>
-        <Link className={`card card--link stat-tile${unreadLines ? " stat-tile--alert" : ""}`} href="/private">
-          <span className="tile-icon" aria-hidden="true">
-            <Icon name="letter" />
-          </span>
-          <div className="big-number">{unreadLines}</div>
-          <div className="stat-label">{unreadLines === 1 ? "private note waiting for you" : "private notes waiting for you"}</div>
-        </Link>
+        {leah ? (
+          <Link className={`card card--link stat-tile${unreadLines ? " stat-tile--alert" : ""}`} href="/private">
+            <span className="tile-icon" aria-hidden="true">
+              <Icon name="letter" />
+            </span>
+            <div className="big-number">{unreadLines}</div>
+            <div className="stat-label">{unreadLines === 1 ? "private note waiting for you" : "private notes waiting for you"}</div>
+          </Link>
+        ) : (
+          <Link className="card card--link stat-tile" href="/desk/people?show=waiting">
+            <span className="tile-icon" aria-hidden="true">
+              <Icon name="people" />
+            </span>
+            <div className="big-number">{invited}</div>
+            <div className="stat-label">{invited === 1 ? "woman invited, not in yet" : "women invited, not in yet"}</div>
+          </Link>
+        )}
       </section>
       {/* In the preview the sample women stay put, since everyone looking around shares them. */}
       {env.demo ? null : samples > 0 ? (
@@ -596,7 +607,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
       {/* Shared notes and scent ------------------------------------------------------------- */}
       <div className="grid grid-2">
-        <section className="card" aria-labelledby="shared">
+        {leah && <section className="card" aria-labelledby="shared">
           <p className="label" id="shared">
             Notes shared with you
           </p>
@@ -614,7 +625,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           ) : (
             <p className="empty">When a woman shares a Blueprint note with you, it appears here.</p>
           )}
-        </section>
+        </section>}
 
         <section className="card" aria-labelledby="scent">
           <p className="label" id="scent">

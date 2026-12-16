@@ -35,7 +35,7 @@ const QUESTIONS = [
 ];
 
 /** The months, Library, launch copy and the admin accounts. Safe to rerun; never overwrites Leah's edits. */
-export async function seedProgram(sql: Sql, admins: TeamAdmin[], log: (line: string) => void = console.log): Promise<void> {
+export async function seedProgram(sql: Sql, admins: TeamAdmin[], log: (line: string) => void = console.log, team: TeamAdmin[] = []): Promise<void> {
   for (const m of PROGRAM_MONTHS) {
     const local = `${PROGRAM_YEAR}-${String(m.month).padStart(2, "0")}-${String(m.sessionDay).padStart(2, "0")} 12:00`;
     await sql`
@@ -65,13 +65,18 @@ export async function seedProgram(sql: Sql, admins: TeamAdmin[], log: (line: str
 
   // Leah, and anyone else listed in ADMIN_EMAIL, sees everything. Names are only set the first time,
   // so a name changed in Get to Know Me stays changed.
-  for (const a of admins) {
+  // TEAM_EMAIL: Leah's team, who see her Desk but not what the women address to Leah herself.
+  const teamEmails = new Set(team.map((t) => t.email));
+  const everyone = [...admins.filter((a) => !teamEmails.has(a.email)).map((a) => ({ ...a, team: false })), ...team.map((t) => ({ ...t, team: true }))];
+  for (const a of everyone) {
     const rows = await sql`
-      insert into members (first_name, last_name, email, role, level, status)
-      values (${a.firstName}, ${a.lastName}, ${a.email}, 'admin', 'concierge', 'active')
-      on conflict (lower(email)) do update set role = 'admin', status = 'active'
+      insert into members (first_name, last_name, email, role, level, status, team)
+      values (${a.firstName}, ${a.lastName}, ${a.email}, 'admin', 'concierge', 'active', ${a.team})
+      on conflict (lower(email)) do update set role = 'admin', status = 'active', team = ${a.team}
       returning id`;
     await sql`insert into notification_settings (member_id) values (${rows[0].id}) on conflict do nothing`;
   }
-  log(admins.length ? `Admin accounts: ${admins.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(", ")}` : "Set ADMIN_EMAIL to create Leah's admin account.");
+  const named = (list: typeof everyone) => list.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(", ");
+  log(admins.length ? `Admin accounts: ${named(everyone.filter((a) => !a.team))}` : "Set ADMIN_EMAIL to create Leah's admin account.");
+  if (team.length) log(`Leah's team: ${named(everyone.filter((a) => a.team))}`);
 }

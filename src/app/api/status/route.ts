@@ -46,11 +46,16 @@ export async function GET() {
         ok: months === 12,
         detail: months === 12 ? "All twelve months are loaded." : "Not loaded yet. Redeploy in Vercel and it loads itself.",
       });
-      const [{ admins }] = await sql<{ admins: number }[]>`select count(*)::int as admins from members where role = 'admin'`;
+      const [{ admins, team }] = await sql<{ admins: number; team: number }[]>`
+        select count(*) filter (where not team)::int as admins, count(*) filter (where team and status <> 'paused')::int as team
+        from members where role = 'admin'`;
       look.push({
         name: "Leah and her team",
         ok: admins > 0,
-        detail: admins > 0 ? `${admins} ${admins === 1 ? "account sees" : "accounts see"} everything.` : "Set ADMIN_EMAIL in Vercel, then redeploy.",
+        detail:
+          admins > 0
+            ? `${admins} ${admins === 1 ? "account sees" : "accounts see"} everything${team ? `, and ${team} ${team === 1 ? "person is" : "people are"} on the team` : ""}.`
+            : "Set ADMIN_EMAIL in Vercel, then redeploy.",
       });
       samples = await sampleWomenCount(sql);
     } catch {

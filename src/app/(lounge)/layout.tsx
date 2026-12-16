@@ -33,7 +33,7 @@ export default async function LoungeLayout({ children }: { children: React.React
   if (me.role === "member" && (await courseCountFor(me)) > 0) {
     extra.push({ href: "/courses", label: "Courses", icon: "course" });
   }
-  if ((me.level === "concierge" && me.role === "member") || isAdmin) {
+  if ((me.level === "concierge" && me.role === "member") || (isAdmin && !me.team)) {
     const unread = await privateLineUnread(me);
     extra.push({ href: "/private", label: isAdmin ? "Private lines" : "My line to Leah", icon: "letter", count: unread });
   }
