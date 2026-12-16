@@ -8,7 +8,8 @@ It lives at `thewomanbehindthepractice.com/lounge` and is built from the full bu
 - **Postgres** (Supabase in production), plain SQL migrations in `db/migrations`
 - **Private file storage** (a Supabase bucket in production) served only through links that expire
 - **Resend** for email, **Stripe** webhook for enrollment, **Vercel Cron** for the Friday summary and reminders
-- Sign in by emailed link. There are no passwords.
+- Sign in with a username (her email) and a password she chooses from her invitation link. Passwords are never emailed.
+- **Courses** for Lounge women and for **course clients**, who see only their courses
 
 ## Run it locally
 
@@ -97,6 +98,34 @@ posts and Wall items. Notes she keeps to herself never appear there.
 Each woman has the same picture of herself in **My Year** (in her menu, and from Welcome), with her private notes marked
 "Just for you". The privacy page tells her Leah sees how her year is going.
 
+## Courses and course clients
+
+Leah builds courses in **Courses** (her menu, and the top of Leah's Desk):
+
+- **Lessons**, each with a video, words to read, and files to download. For video, paste a YouTube, Vimeo, Loom or Wistia link
+  (unlisted is fine, and any length works), or upload a video file. Workbooks, worksheets, slides and audio upload too, several
+  at once. Uploads go straight from her browser to the private file storage with a progress bar, so a big file never passes
+  through the site's own server (which takes 4.5 MB at most on Vercel).
+- **Who gets it:** whole Owners' Lounge levels (everyone at the level, including anyone who joins later), people one by one,
+  or both. A course stays a draft, seen only by Leah's team, until she publishes it; publishing can email everyone who has it.
+- **How everyone is doing:** each person's lessons done, and when.
+
+**Course clients** take Leah's courses without being in the Owners' Lounge. They see only **My Courses** and **My Account**;
+every Lounge room sends them back to their courses, and they never appear among the twenty, in Meet the Twenty, the Friday
+summary or Buddies. A client who enrolls in the year can be moved into the Lounge from People and invitations, keeping her
+courses and progress.
+
+**People and invitations** (Leah's menu) adds many people at once: one per line, name then email, or pasted from a
+spreadsheet. Leah chooses Courses only or The Owners' Lounge (and the level), which courses, and whether to email the
+invitations now. Each invitation carries the person's **username** (their email) and a button to **choose a password**; the
+link works for 14 days, once. **Copy join link** makes a fresh link without sending anything, for Leah to text or email
+herself; it is the way in until email is set up. "Forgot your password" on the sign in page emails a link that works for an
+hour.
+
+Passwords are kept as scrypt hashes in their own table (`member_passwords`), never with the member record, so no page can
+send one to a browser. Ten wrong passwords for one email in 15 minutes, and that email waits. Choosing a new password signs
+out every other device.
+
 ## The Concierge Year's private line
 
 Women in The Concierge Year see **Write to Leah** on Welcome and **My line to Leah** in the menu. It opens a private
@@ -130,8 +159,9 @@ The site already deploys itself: the Vercel project **twbtpcommandcenter** build
 
 **Right now it is an open preview.** Until a database is connected in Vercel, the live site runs on a small database built into
 the site itself, filled with the year's program and the twenty sample women. There is no sign in: anyone with the link comes
-straight into the Lounge as Jenna, and the bar at the top switches to Maria (The Becoming Year), Priya (The Concierge Year) or
-Leah (with Leah's Desk). The preview shows the Lounge as of February 10, 2027 (set `LOUNGE_TODAY` to show another day). Anything
+straight into the Lounge as Jenna, and the bar at the top switches to Maria (The Becoming Year), Priya (The Concierge Year),
+Kelly (a course client, who sees only her courses) or Leah (with Leah's Desk, Courses and People and invitations). Two sample
+courses are there: one published for The Leadership Legacy, The Concierge Year and Kelly, and one still a draft. The preview shows the Lounge as of February 10, 2027 (set `LOUNGE_TODAY` to show another day). Anything
 added there is kept only until the server restarts, and no email goes out. Nothing real ever goes into it: `ADMIN_EMAIL` is
 ignored in the preview.
 
@@ -141,6 +171,26 @@ off without a database; `LOUNGE_DEMO=on` turns it on anywhere, for example local
 **Where it stands at any moment:** open **https://twbtpcommandcenter.vercel.app/lounge/api/status**. It lists what is
 `[ready]`, `[needed]` or for `[later]`, in two parts: what it takes to sign in and look around, and what is left before inviting
 the women. It never shows a secret or an email address.
+
+### Today: from preview to real invitations
+
+The short path, in order. Each step is explained further down.
+
+1. **Database and files:** in Vercel, **Storage**, connect **Supabase** to this project for **Production** (step 1 below).
+2. **Settings, Environment Variables** (Production): `ADMIN_EMAIL` (Leah's email first) and `PREVIEW_PASS` (step 1 below).
+3. **Email:** in Resend, add the domain and its DNS records, then set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`
+   and `EMAIL_REPLY_TO` (step 3 below). If the domain is still verifying, go on: **Copy join link** works without email.
+4. **Redeploy** (Deployments, the newest one's menu, Redeploy), then check `/lounge/api/status`.
+5. **Leah comes in:** at `/lounge/auth/pass` with her email and the preview pass, then opens `/lounge/account` (also under
+   her name at the bottom of the menu, "Change my password") to choose her password. From then on she signs in at
+   `/lounge/login`. Once email works, "Forgot your password" on the sign in page does the same.
+6. **A course:** Courses, Start a new course, add lessons (a video link or upload, words, files), choose Who gets it, Publish.
+7. **Invitations:** People and invitations, paste the list, choose Courses only or The Owners' Lounge and the courses, Add them.
+   Without email yet, use **Copy join link** next to each name and send it yourself.
+8. Once email works, delete `PREVIEW_PASS`.
+
+**Video file sizes:** Supabase's free plan takes files up to 50 MB, a few minutes of video. Longer videos are best on Vimeo or
+YouTube as unlisted, pasted as a link. On Supabase Pro the limit can be raised (Storage, Settings, upload file size limit).
 
 ### 1. Look around (about ten minutes)
 
@@ -180,7 +230,7 @@ change their role in the database, or ask for a "remove from the team" button.
 
 ### 2. Before inviting the women
 
-1. **Email** (step 3 below). Then delete `PREVIEW_PASS` in Vercel; everyone signs in by email from then on.
+1. **Email** (step 3 below). Then delete `PREVIEW_PASS` in Vercel; everyone signs in with their email and password from then on.
 2. **Weekly emails:** add `CRON_SECRET` (any long random string). Vercel then runs `/lounge/api/cron/hourly` every hour
    (hourly crons need Vercel Pro). The job sends the Friday summary at 6 a.m. in each woman's own time zone, the session
    reminder from 9 a.m. the day before, and reply alerts at most once an hour. Each email has a dedupe key, so a rerun never
@@ -249,7 +299,7 @@ moment to fix the assessment's results email that failed to send earlier (that c
 
 ### 6. Before invitations go out
 
-- [ ] Leah signs in at `/lounge/login` with `ADMIN_EMAIL` and checks Leah's Desk.
+- [ ] Leah has chosen her password (My Account) and signs in at `/lounge/login`.
 - [ ] Set the recurring Zoom link in Leah's Desk (Set session dates and links).
 - [ ] Load the Library PDFs (step 1) and look through the Library as a Becoming Year member and as a Leadership Legacy member.
 - [ ] Upload each woman's Blueprint from Leah's Desk as it is ready.

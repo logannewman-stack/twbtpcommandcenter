@@ -58,7 +58,7 @@ export default function PrivacyPage() {
           <ul className="stack-sm" style={{ margin: 0, paddingLeft: 20 }}>
             <li>The Owners&rsquo; Lounge is private. Nothing inside shows up in search engines, and every page asks you to sign in.</li>
             <li>Blueprints and photos open through links that expire, never public addresses.</li>
-            <li>You sign in with a link we email you. There are no passwords to steal.</li>
+            <li>You sign in with your email and a password only you know. We never email a password, and we keep only a scrambled version of it that can&apos;t be turned back into the real one.</li>
             <li>Hold in My Heart stays inside the Lounge. Emails only ever say there is something new.</li>
             <li>No ads, no tracking and nothing sold. The only cookie keeps you signed in.</li>
             <li>The site, the database and email run with trusted providers (Vercel, Supabase and Resend), with a backup each day.</li>

@@ -69,12 +69,12 @@ export async function GET() {
     detail: demo
       ? "None needed in the preview: anyone with the link comes straight in."
       : emailOk
-        ? "Sign in links go out by email."
+        ? "Invitations and password links go out by email."
         : pass
           ? "Preview pass is on: Leah and her team sign in at /lounge/auth/pass."
           : live
             ? "Set PREVIEW_PASS in Vercel to look around now, or set up email."
-            : "Sign in links appear on screen (local preview).",
+            : "Password links appear on screen (local preview).",
   });
   look.push({ name: "Site address", ok: true, detail: `${env.appUrl}/lounge` });
 
@@ -89,7 +89,11 @@ export async function GET() {
   invite.push({
     name: "Email",
     ok: emailOk || !live,
-    detail: emailOk ? "Sending through Resend." : live ? "Set EMAIL_PROVIDER=resend and RESEND_API_KEY, after adding the domain in Resend." : "Printed to the terminal (local preview).",
+    detail: emailOk
+      ? "Sending through Resend."
+      : live
+        ? "Set EMAIL_PROVIDER=resend and RESEND_API_KEY, after adding the domain in Resend. Until then, use Copy join link in People and invitations."
+        : "Printed to the terminal (local preview).",
   });
   const storageOk = env.storageProvider === "supabase" && Boolean(env.supabaseUrl && env.supabaseServiceKey);
   invite.push({
