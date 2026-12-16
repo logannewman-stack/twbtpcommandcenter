@@ -174,6 +174,14 @@ export const env = {
   },
 };
 
+/** Leah's own site, where the Capacity Assessment lives, whatever the Lounge's own address is. */
+export const LANDING_URL = "https://www.thewomanbehindthepractice.com";
+
+/** The Personal Capacity Assessment on Leah's site (its results come back to /lounge/api/assessment). */
+export function assessmentUrl(): string {
+  return `${LANDING_URL}/assessment`;
+}
+
 /** Absolute URL to a page inside the Lounge, e.g. url("/library") */
 export function loungeUrl(path = "/"): string {
   return `${env.appUrl}${BASE_PATH}${path === "/" ? "" : path}`;

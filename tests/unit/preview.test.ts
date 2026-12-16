@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { env, PREVIEW_TODAY } from "@/lib/env";
+import { assessmentUrl, env, loungeUrl, PREVIEW_TODAY } from "@/lib/env";
 import { PERSONAS, personaFor } from "@/lib/preview";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -49,6 +49,16 @@ describe("personaFor", () => {
     expect(personaFor("nobody")).toBe(PERSONAS[0]);
     expect(personaFor(undefined)).toBe(PERSONAS[0]);
     expect(PERSONAS.every((p) => p.email.endsWith("@example.com"))).toBe(true);
+  });
+});
+
+describe("links to Leah's site", () => {
+  it("send the Capacity Assessment to Leah's site wherever the Lounge itself is served", () => {
+    for (const app of ["https://twbtpcommandcenter.vercel.app", "https://www.thewomanbehindthepractice.com"]) {
+      vi.stubEnv("APP_URL", app);
+      expect(assessmentUrl()).toBe("https://www.thewomanbehindthepractice.com/assessment");
+      expect(loungeUrl("/login")).toBe(`${app}/lounge/login`);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "../db";
-import { env, loungeUrl } from "../env";
+import { assessmentUrl, loungeUrl } from "../env";
 import { buildBookClubFeed, buildMainFeed, type FeedMonth } from "../ics";
 import { getMonths, getSetting } from "./program-data";
 
@@ -33,7 +33,7 @@ export async function mainFeedResponse(token: string | null): Promise<Response> 
   if (!m) return new Response("Not found", { status: 404 });
   // The first time her calendar app fetches the feed, her "add the year" step is done.
   await sql`update members set calendar_fetched_at = now() where id = ${m.id} and calendar_fetched_at is null`;
-  return ics(buildMainFeed(await feedMonths(), { loungeUrl: loungeUrl("/").replace(/\/$/, ""), assessmentUrl: `${env.appUrl}/assessment` }));
+  return ics(buildMainFeed(await feedMonths(), { loungeUrl: loungeUrl("/").replace(/\/$/, ""), assessmentUrl: assessmentUrl() }));
 }
 
 export async function bookClubFeedResponse(token: string | null): Promise<Response> {

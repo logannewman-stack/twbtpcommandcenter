@@ -1,13 +1,13 @@
 import "server-only";
 import { sql } from "../db";
-import { env, loungeUrl } from "../env";
+import { assessmentUrl, loungeUrl } from "../env";
 import { createLoginLink } from "../auth";
 import { sendEmail } from "../email/send";
 import { coachingInvitationEmail, courseInvitationEmail, invitationEmail, teamInvitationEmail } from "../email/templates";
 import { courseTitlesFor } from "./courses";
 import type { Member } from "../types";
 
-export const ASSESSMENT_URL = () => `${env.appUrl}/assessment`;
+export const ASSESSMENT_URL = assessmentUrl;
 
 export type NewMember = {
   firstName: string;

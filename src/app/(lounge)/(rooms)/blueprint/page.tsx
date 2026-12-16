@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireMember, canWrite } from "@/lib/auth";
 import { sql } from "@/lib/db";
-import { env } from "@/lib/env";
+import { assessmentUrl } from "@/lib/env";
 import { getMonths } from "@/lib/data/program-data";
 import { COMPASS_PAGE, MONTH_NAMES, PROGRAM_YEAR, capacity } from "@/lib/program";
 import { signedUrl } from "@/lib/storage";
@@ -98,7 +98,7 @@ export default async function BlueprintPage() {
             <p style={{ maxWidth: "46ch", margin: 0 }}>
               Your Compass is drawn from your Personal Capacity Assessment. It takes about ten minutes, and there are no wrong answers.
             </p>
-            <a className="btn btn--primary" href={`${env.appUrl}/assessment`}>
+            <a className="btn btn--primary" href={assessmentUrl()}>
               Take the assessment
             </a>
             <p className="small" style={{ margin: 0 }}>
@@ -146,7 +146,7 @@ export default async function BlueprintPage() {
               </p>
               <div className="push">
                 {checkInMonth === month ? (
-                  <a className="btn btn--primary" href={`${env.appUrl}/assessment`}>
+                  <a className="btn btn--primary" href={assessmentUrl()}>
                     Retake the assessment
                   </a>
                 ) : (
