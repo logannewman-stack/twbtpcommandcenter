@@ -183,7 +183,7 @@ function deskTour(who: TourWho): TourStop[] {
       icon: "spark",
       title: who.team ? `Welcome to the team, ${who.firstName}.` : `Welcome in, ${who.firstName}.`,
       body: who.team
-        ? "Here is a quick look at the rooms you'll help with. The Concierge private lines, notes shared with Leah, and the names on posts made without a name stay Leah's alone."
+        ? "Here is a quick look at the rooms you'll help with. The private lines, notes shared with Leah, and the names on posts made without a name stay Leah's alone."
         : "Here is a quick look at the rooms that are yours to run. Everything the women see is in the menu too, so you can walk through it as they do.",
     },
     {
@@ -212,7 +212,7 @@ function deskTour(who: TourWho): TourStop[] {
       href: "/desk/people",
       icon: "people",
       title: "People and invitations",
-      body: "Invite many people at once, or paste rows straight from the member list: each woman comes in at her own level. Your team lives here too.",
+      body: "Invite many people at once, or paste rows straight from the member list: each woman comes in at her own level. Your groups and your team live here too.",
     },
   ];
   if (!who.team) {
@@ -221,7 +221,7 @@ function deskTour(who: TourWho): TourStop[] {
       href: "/private",
       icon: "letter",
       title: "Private lines",
-      body: "Each Concierge Year woman's private thread with you. Only you and she can read it.",
+      body: "A private thread with each Concierge Year woman and each person you coach one on one. Only you and each of them can read it.",
     });
   }
   return stops;

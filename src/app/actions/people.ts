@@ -220,7 +220,7 @@ export async function welcomeToLounge(_prev: DeskState, form: FormData): Promise
 
 /**
  * Adds someone to Leah's team: they see Leah's Desk, Courses, and People and invitations, but not
- * the Concierge private lines, notes shared with Leah, or the names on posts made without a name.
+ * the private lines, notes shared with Leah, or the names on posts made without a name.
  */
 export async function addTeammate(_prev: DeskState, form: FormData): Promise<DeskState> {
   await requireLeah();

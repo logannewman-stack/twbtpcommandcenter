@@ -140,7 +140,7 @@ export async function requireAdmin(): Promise<Member> {
 
 /**
  * Leah herself (or anyone in ADMIN_EMAIL): an admin who is not on the team. Only she reads the
- * Concierge private lines, the notes women share with her, and the names on posts made without a name.
+ * private lines, the notes women share with her, and the names on posts made without a name.
  */
 export function isLeah(m: Pick<Member, "role" | "team"> | null | undefined): boolean {
   return !!m && m.role === "admin" && !m.team;
