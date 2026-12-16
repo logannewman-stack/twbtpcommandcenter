@@ -311,6 +311,11 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
                   <input type="text" name="true_north_line" maxLength={200} />
                 </label>
               </div>
+              <label className="field">
+                <span>Her word for the year</span>
+                <small>Leave empty to keep what she has.</small>
+                <input type="text" name="word" maxLength={30} />
+              </label>
               <label className="check">
                 <input type="checkbox" name="notify" defaultChecked /> Send her the &ldquo;Blueprint ready&rdquo; email
               </label>

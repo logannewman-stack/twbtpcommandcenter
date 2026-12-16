@@ -139,7 +139,7 @@ export type WomanYear = {
   firstScores: (Scores & { takenAt: Date }) | null;
   latestScores: (Scores & { takenAt: Date }) | null;
   assessments: number;
-  blueprint: { statement: string | null; trueNorth: string | null; trueNorthLine: string | null; uploadedAt: Date | null } | null;
+  blueprint: { statement: string | null; trueNorth: string | null; trueNorthLine: string | null; word: string | null; uploadedAt: Date | null } | null;
   months: YearMonth[];
   recentPosts: YearPost[];
   recentWall: YearWall[];
@@ -165,8 +165,8 @@ export async function womanYear(id: string, lens: Lens, season: number): Promise
   const pick = (s: ScoreRow | undefined) =>
     s ? { ...(Object.fromEntries(CAPACITY_KEYS.map((k) => [k, s[k]])) as Scores), takenAt: s.taken_at } : null;
 
-  const [bp] = await sql<{ statement: string | null; true_north: string | null; true_north_line: string | null; uploaded_at: Date | null }[]>`
-    select statement, true_north, true_north_line, uploaded_at from blueprints where member_id = ${id}`;
+  const [bp] = await sql<{ statement: string | null; true_north: string | null; true_north_line: string | null; word: string | null; uploaded_at: Date | null }[]>`
+    select statement, true_north, true_north_line, word, uploaded_at from blueprints where member_id = ${id}`;
 
   const book = await sql<{ month: number; opted_in: boolean; one_action: string | null; told_someone: boolean }[]>`
     select month, opted_in, one_action, told_someone from book_club where member_id = ${id}`;
@@ -221,7 +221,7 @@ export async function womanYear(id: string, lens: Lens, season: number): Promise
     firstScores: pick(scores[0]),
     latestScores: pick(scores[scores.length - 1]),
     assessments: scores.length,
-    blueprint: bp ? { statement: bp.statement, trueNorth: bp.true_north, trueNorthLine: bp.true_north_line, uploadedAt: bp.uploaded_at } : null,
+    blueprint: bp ? { statement: bp.statement, trueNorth: bp.true_north, trueNorthLine: bp.true_north_line, word: bp.word, uploadedAt: bp.uploaded_at } : null,
     months,
     recentPosts: posts.slice(0, 5).map((p) => ({ id: p.id, room: p.room, body: p.body, anonymous: p.anonymous, createdAt: p.created_at, replies: p.replies })),
     recentWall: wall.slice(0, 6).map((w) => ({

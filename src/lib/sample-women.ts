@@ -159,15 +159,18 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
   const statements: Record<string, string> = {
     Jenna: "I am becoming a woman who leads from peace, protects her energy, and lets the people she loves see the best of her.",
   };
+  const words = ["Steady", "Enjoy", "Focus", "Breathe", "Trust", "Room", "Brave", "Light"];
+  let wi = 0;
   for (const w of WOMEN) {
     if (!w.scores || ["Monica", "Whitney"].includes(w.first)) continue;
+    const word = w.first === "Jenna" ? "Peace" : words[wi++ % words.length];
     const key = opts.files
       ? await putFile(`${SAMPLE_PREFIX}blueprints/${w.first.toLowerCase()}.pdf`, samplePdf(`Prepared for ${w.first} ${w.last}`, titles), "application/pdf")
       : null;
     const lowest = (["energy", "emotional", "decision", "leadership", "relationship"] as const)[w.scores.indexOf(Math.min(...w.scores))];
     await sql`
-      insert into blueprints (member_id, pdf_path, statement, true_north, uploaded_at)
-      values (${ids[w.first]}, ${key}, ${statements[w.first] ?? "I am becoming a woman who trusts herself and makes room for her own life."}, ${lowest}, now())
+      insert into blueprints (member_id, pdf_path, statement, true_north, word, uploaded_at)
+      values (${ids[w.first]}, ${key}, ${statements[w.first] ?? "I am becoming a woman who trusts herself and makes room for her own life."}, ${lowest}, ${word}, now())
       on conflict (member_id) do nothing`;
   }
 

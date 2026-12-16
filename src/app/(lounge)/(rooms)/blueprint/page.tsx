@@ -3,7 +3,7 @@ import { requireMember, canWrite } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getMonths } from "@/lib/data/program-data";
-import { COMPASS_PAGE, MONTH_NAMES, capacity } from "@/lib/program";
+import { COMPASS_PAGE, MONTH_NAMES, PROGRAM_YEAR, capacity } from "@/lib/program";
 import { signedUrl } from "@/lib/storage";
 import { formatMonthDay, now, programMonth } from "@/lib/time";
 import type { AssessmentRow } from "@/lib/types";
@@ -24,8 +24,8 @@ export default async function BlueprintPage() {
   const months = await getMonths();
   const thisMonth = months.find((m) => m.month === month)!;
 
-  const [bp] = await sql<{ pdf_path: string | null; statement: string | null; true_north: string | null; true_north_line: string | null }[]>`
-    select pdf_path, statement, true_north, true_north_line from blueprints where member_id = ${me.id}`;
+  const [bp] = await sql<{ pdf_path: string | null; statement: string | null; true_north: string | null; true_north_line: string | null; word: string | null }[]>`
+    select pdf_path, statement, true_north, true_north_line, word from blueprints where member_id = ${me.id}`;
   const assessments = await sql<AssessmentRow[]>`
     select id, taken_at, source, energy, emotional, decision, leadership, relationship
     from assessments where member_id = ${me.id} order by taken_at asc`;
@@ -123,6 +123,12 @@ export default async function BlueprintPage() {
             </>
           ) : (
             <p>Leah will choose this with you when she prepares your Blueprint.</p>
+          )}
+          {bp?.word && (
+            <p className="word-of-year">
+              <span className="label">My word for {PROGRAM_YEAR}</span>
+              <span className="word-of-year-word">{bp.word}</span>
+            </p>
           )}
         </section>
 

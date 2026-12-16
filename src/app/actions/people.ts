@@ -7,7 +7,7 @@ import { sql } from "@/lib/db";
 import { tellPeopleAboutCourse } from "@/lib/data/course-mail";
 import { getMember, createMember, sendInvitation } from "@/lib/data/members";
 import { env } from "@/lib/env";
-import { parsePeopleLines } from "@/lib/people-lines";
+import { parsePeopleText, type ListPerson } from "@/lib/people-lines";
 import type { DeskState } from "./desk";
 
 const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
@@ -18,7 +18,43 @@ function refresh() {
   revalidatePath("/desk");
 }
 
-export type InviteState = DeskState & { problems?: string[] };
+export type InviteState = DeskState & { problems?: string[]; problemLines?: string[] };
+
+/**
+ * What her member list adds beyond name and email: her scores (as an assessment Leah entered, once),
+ * and her true north and word for the year (only where the Desk doesn't have them already, so an
+ * edit Leah made in the Lounge is never undone by pasting the list again). Returns what was filled.
+ */
+async function fillFromList(memberId: string, p: ListPerson): Promise<boolean> {
+  let filled = false;
+  if (p.scores) {
+    const s = p.scores;
+    const same = await sql`
+      select 1 from assessments where member_id = ${memberId}
+        and energy = ${s.energy} and emotional = ${s.emotional} and decision = ${s.decision}
+        and leadership = ${s.leadership} and relationship = ${s.relationship}
+      limit 1`;
+    if (!same.length) {
+      await sql`
+        insert into assessments (member_id, email, taken_at, source, energy, emotional, decision, leadership, relationship)
+        values (${memberId}, ${p.email}, ${p.takenOn ?? new Date()}, 'leah', ${s.energy}, ${s.emotional}, ${s.decision}, ${s.leadership}, ${s.relationship})`;
+      filled = true;
+    }
+  }
+  if (p.trueNorth || p.word) {
+    const rows = await sql`
+      insert into blueprints (member_id, true_north, word) values (${memberId}, ${p.trueNorth ?? null}, ${p.word ?? null})
+      on conflict (member_id) do update set
+        true_north = coalesce(blueprints.true_north, excluded.true_north),
+        word = coalesce(blueprints.word, excluded.word),
+        updated_at = now()
+      where (blueprints.true_north is null and excluded.true_north is not null)
+         or (blueprints.word is null and excluded.word is not null)
+      returning member_id`;
+    if (rows.length) filled = true;
+  }
+  return filled;
+}
 
 /**
  * Adds several people at once (one per line), gives them any courses Leah chose, and sends each
@@ -26,9 +62,19 @@ export type InviteState = DeskState & { problems?: string[] };
  */
 export async function invitePeople(_prev: InviteState, form: FormData): Promise<InviteState> {
   await requireAdmin();
-  const { people, problems } = parsePeopleLines(String(form.get("people") ?? ""));
+  const { people, problems, problemLines, held } = parsePeopleText(String(form.get("people") ?? ""));
+  const heldNote = held.length
+    ? `Held back until they're in: ${held.length <= 3 ? held.map((h) => h.name).join(", ").replace(/, ([^,]*)$/, " and $1") : `${held.slice(0, 2).map((h) => h.name).join(", ")} and ${held.length - 2} more`} (their Status says ${held[0].status.toLowerCase()}${held.some((h) => h.status !== held[0].status) ? " or similar" : ""}).`
+    : "";
   if (!people.length) {
-    return { error: problems.length ? "We couldn't find an email on those lines. Write one person per line: name, then email." : "Add at least one person." };
+    if (heldNote && !problems.length) return { error: `${heldNote} No one else was on the list.` };
+    return {
+      error: problems.length
+        ? `We couldn't find an email for ${problems.length === 1 ? problems[0] : `${problems.length} of those lines`}. Write one person per line: name, then email.${heldNote ? ` ${heldNote}` : ""}`
+        : "Add at least one person.",
+      problems: problems.length ? problems : undefined,
+      problemLines: problems.length ? problemLines : undefined,
+    };
   }
   if (people.length > 300) return { error: "That's a lot at once. Please add up to 300 people at a time." };
   const kind = form.get("kind") === "member" ? "member" : "client";
@@ -46,14 +92,18 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   const skipped: string[] = [];
   const newIds: string[] = [];
   const oldIds: string[] = [];
+  let filled = 0;
   for (const p of people) {
-    const { member, created } = await createMember({ honorific: p.honorific, firstName: p.firstName, lastName: p.lastName, email: p.email, level, role: kind });
+    // A level on her row (from the member list) wins over the one chosen in the form.
+    const ownLevel = kind === "member" ? (p.level ?? level) : level;
+    const { member, created } = await createMember({ honorific: p.honorific, firstName: p.firstName, lastName: p.lastName, email: p.email, level: ownLevel, role: kind });
     if (member.role === "admin") {
       skipped.push(member.first_name);
       continue;
     }
     (created ? added : already).push(member.first_name);
     (created ? newIds : oldIds).push(member.id);
+    if (member.role === "member" && (await fillFromList(member.id, p))) filled++;
   }
   const everyone = [...newIds, ...oldIds];
   for (const c of courses) {
@@ -86,6 +136,8 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   if (already.length) bits.push(`${list(already)} ${already.length === 1 ? "was" : "were"} already here${courses.length ? " and now " + (already.length === 1 ? "has" : "have") + " the course" + (courses.length === 1 ? "" : "s") : ""}`);
   if (skipped.length) bits.push(`${list(skipped)} ${skipped.length === 1 ? "is" : "are"} on your team, so left as is`);
   let message = `${bits.join(". ")}.`;
+  if (filled) message += ` Scores, true north and word for the year filled in for ${filled === 1 ? "one woman" : `${filled} women`}.`;
+  if (heldNote) message += ` ${heldNote}`;
   if (wantsSend && !env.canSendEmail) {
     message += " Email isn't set up yet, so no invitations went out. Use Copy join link next to each name below and send it yourself.";
   } else if (send) {
@@ -97,7 +149,7 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   }
   if (courses.some((c) => c.status === "draft")) message += " A course you chose is still a draft; they'll see it once you publish.";
   refresh();
-  return { ok: true, message, problems: problems.length ? problems : undefined };
+  return { ok: true, message, problems: problems.length ? problems : undefined, problemLines: problems.length ? problemLines : undefined };
 }
 
 /**

@@ -11,12 +11,21 @@ type CourseOption = { id: string; title: string; status: string };
 export function InviteForm({ courses, preselect, levels }: { courses: CourseOption[]; preselect: string[]; levels: { key: string; label: string }[] }) {
   const ref = useRef<HTMLFormElement>(null);
   const [kind, setKind] = useState<"client" | "member">("client");
+  // Rows copied from her member list (tabs between cells, a level on the rows): each woman comes
+  // into the Lounge at her own level, so switch to the Lounge for her.
+  const [fromList, setFromList] = useState(false);
+  const noticeList = (text: string) => {
+    const lines = text.split(/\r?\n/).filter((l) => l.includes("\t"));
+    const looksLikeList = lines.length > 0 && lines.some((l) => /becoming|legacy|concierge/i.test(l));
+    setFromList(looksLikeList);
+    if (looksLikeList) setKind("member");
+  };
   const [state, dispatch, pending] = useActionState<InviteState, FormData>(async (prev, form) => {
     const r = await invitePeople(prev, form);
     if (r.ok) {
       toast(r.message ?? "Done.");
       const box = ref.current?.elements.namedItem("people") as HTMLTextAreaElement | null;
-      if (box) box.value = r.problems?.join("\n") ?? "";
+      if (box) box.value = (r.problemLines ?? r.problems)?.join("\n") ?? "";
     }
     return r;
   }, {});
@@ -37,10 +46,19 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
           name="people"
           rows={6}
           required
+          onChange={(e) => noticeList(e.currentTarget.value)}
           placeholder={"Kelly Hart, kelly@theirpractice.com\nDr. Ana Ruiz <ana@example.org>\nsam@example.org"}
         />
-        <small>Name, then email. You can also paste straight from a spreadsheet.</small>
+        <small>
+          Name, then email. Or copy rows straight from your member list (the header row too, if you like): each woman comes in at her
+          own level with her scores, true north and word for the year, and anyone still waiting to hear is held back.
+        </small>
       </label>
+      {fromList && (
+        <p className="notice" role="status" style={{ margin: 0 }}>
+          This looks like your member list. Each woman joins the Owners&rsquo; Lounge at the level on her row.
+        </p>
+      )}
 
       <fieldset className="kind-choice">
         <legend className="field-label">What are they joining?</legend>
@@ -62,7 +80,7 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
 
       {kind === "member" && (
         <label className="field">
-          <span>Their level</span>
+          <span>{fromList ? "Level for anyone without one on the list" : "Their level"}</span>
           <select name="level" defaultValue="becoming">
             {levels.map((l) => (
               <option key={l.key} value={l.key}>
@@ -117,8 +135,8 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
       </div>
       {state.problems && (
         <p className="notice" role="alert" style={{ margin: 0 }}>
-          {state.problems.length === 1 ? "One line had" : `${state.problems.length} lines had`} no email, so we left {state.problems.length === 1 ? "it" : "them"} in
-          the box for you to fix.
+          {state.problems.length === 1 ? "One line had" : `${state.problems.length} lines had`} no email ({state.problems.slice(0, 3).join(", ")}
+          {state.problems.length > 3 ? " and more" : ""}), so we left {state.problems.length === 1 ? "it" : "them"} in the box for you to fix.
         </p>
       )}
     </form>

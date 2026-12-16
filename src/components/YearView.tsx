@@ -177,6 +177,11 @@ export function YearView({ year, months, current, today, tz, photos }: Props) {
               {year.blueprint?.trueNorthLine ? `. ${year.blueprint.trueNorthLine}` : ""}
             </p>
           )}
+          {year.blueprint?.word && (
+            <p className="small" style={{ margin: 0 }}>
+              Word for the year: <strong style={{ color: "var(--navy)", fontWeight: 500 }}>{year.blueprint.word}</strong>
+            </p>
+          )}
         </section>
       </div>
 

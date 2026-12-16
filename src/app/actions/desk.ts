@@ -57,15 +57,17 @@ export async function uploadBlueprint(_prev: DeskState, form: FormData): Promise
   const tn = String(form.get("true_north") ?? "");
   const trueNorth = CAPACITY_KEYS.includes(tn as never) ? tn : null;
   const tnLine = z.string().trim().max(200).parse(form.get("true_north_line") ?? "");
+  const word = z.string().trim().max(30).parse(form.get("word") ?? "");
 
   await sql`
-    insert into blueprints (member_id, pdf_path, statement, true_north, true_north_line, uploaded_at)
-    values (${member.id}, ${pdfPath}, ${statement || null}, ${trueNorth}, ${tnLine || null}, ${pdf ? new Date() : null})
+    insert into blueprints (member_id, pdf_path, statement, true_north, true_north_line, word, uploaded_at)
+    values (${member.id}, ${pdfPath}, ${statement || null}, ${trueNorth}, ${tnLine || null}, ${word || null}, ${pdf ? new Date() : null})
     on conflict (member_id) do update set
       pdf_path = excluded.pdf_path,
       statement = coalesce(excluded.statement, blueprints.statement),
       true_north = coalesce(excluded.true_north, blueprints.true_north),
-      true_north_line = excluded.true_north_line,
+      true_north_line = coalesce(excluded.true_north_line, blueprints.true_north_line),
+      word = coalesce(excluded.word, blueprints.word),
       uploaded_at = coalesce(excluded.uploaded_at, blueprints.uploaded_at),
       updated_at = now()`;
 
