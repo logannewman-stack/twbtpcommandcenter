@@ -119,10 +119,16 @@ export const env = {
   },
   /** Whether email can actually go out: on the live site that needs Resend (the preview only pretends). */
   get canSendEmail(): boolean {
-    return this.demo || this.emailProvider === "resend" || !this.isProduction;
+    return this.demo || (this.emailProvider === "resend" && Boolean(this.resendApiKey)) || !this.isProduction;
   },
+  /**
+   * Resend's key alone turns email on (it is the same key the landing page uses). EMAIL_PROVIDER=console
+   * keeps email off even with a key; EMAIL_PROVIDER=resend is optional.
+   */
   get emailProvider(): "console" | "resend" {
-    return read("EMAIL_PROVIDER") === "resend" ? "resend" : "console";
+    const set = read("EMAIL_PROVIDER");
+    if (set === "console") return "console";
+    return set === "resend" || this.resendApiKey ? "resend" : "console";
   },
   get resendApiKey() {
     return read("RESEND_API_KEY");

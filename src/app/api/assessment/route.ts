@@ -9,6 +9,8 @@ import { parseAssessment } from "@/lib/webhooks";
 //   { "email": "...", "taken_at": "2026-12-04T15:00:00Z", "scores": { "energy": 12, ... }, "answers": [...], "reflection": "..." }
 // Results attach to her by email. If she hasn't enrolled yet, they wait and attach when she does.
 export async function POST(request: Request) {
+  // The open preview holds only sample women and anyone can look around it, so nothing real goes in.
+  if (env.demo) return new Response("The Lounge isn't connected to its database yet", { status: 503 });
   const secret = env.assessmentSecret;
   if (!secret) return new Response("Not configured", { status: 503 });
   const auth = request.headers.get("authorization") ?? "";

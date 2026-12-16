@@ -34,14 +34,18 @@ const LEVEL_WORDS: [RegExp, Enrollment["level"]][] = [
 ];
 
 /**
- * Read an enrollment from a Stripe Checkout Session. The landing page sets metadata.level
- * (becoming, legacy or concierge) and metadata.payment_plan (full, 3, 6 or 12) on each checkout.
+ * Read an enrollment from a Stripe Checkout Session. The level (becoming, legacy or concierge) and
+ * payment plan (full, 3, 6 or 12) come from metadata.level and metadata.payment_plan when the
+ * checkout sets them. The landing page uses Stripe Payment Links, so rather than editing each link
+ * in Stripe it adds client_reference_id to the link's address, as "<level>_<plan>" (concierge_6,
+ * becoming_full), and Stripe copies it onto the session. Metadata wins when both are there.
  */
 export function enrollmentFromCheckout(session: {
   id: string;
   customer_details?: { email?: string | null; name?: string | null } | null;
   customer_email?: string | null;
   metadata?: Record<string, string> | null;
+  client_reference_id?: string | null;
 }): Enrollment | null {
   const email = (session.customer_details?.email ?? session.customer_email ?? "").trim().toLowerCase();
   if (!email) return null;
@@ -50,11 +54,12 @@ export function enrollmentFromCheckout(session: {
   const first = (md.first_name ?? "").trim() || fullName.split(" ")[0] || email.split("@")[0];
   const last = (md.last_name ?? "").trim() || (fullName.includes(" ") ? fullName.slice(fullName.indexOf(" ") + 1) : "");
 
-  const rawLevel = (md.level ?? "").trim();
+  const [refLevel = "", refPlan = ""] = (session.client_reference_id ?? "").trim().toLowerCase().split(/[_\s]+/);
+  const rawLevel = (md.level ?? "").trim() || refLevel;
   let level: Enrollment["level"] | null = null;
   for (const [re, key] of LEVEL_WORDS) if (re.test(rawLevel)) { level = key; break; }
 
-  const rawPlan = (md.payment_plan ?? md.plan ?? "full").toLowerCase();
+  const rawPlan = (md.payment_plan ?? md.plan ?? (refPlan || "full")).toLowerCase();
   const n = rawPlan.match(/\d+/)?.[0];
   const paymentPlan: Enrollment["paymentPlan"] = n === "3" || n === "6" || n === "12" ? n : "full";
 

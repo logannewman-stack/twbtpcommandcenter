@@ -6,6 +6,9 @@ import { enrollmentFromCheckout, verifyStripeSignature } from "@/lib/webhooks";
 // Point the landing page's Stripe webhook at https://<domain>/lounge/api/webhooks/stripe
 // for checkout.session.completed and checkout.session.async_payment_succeeded.
 export async function POST(request: Request) {
+  // The open preview holds only sample women and anyone can look around it, so nothing real goes in.
+  // Stripe keeps retrying for three days, so a checkout made now still arrives once the database is connected.
+  if (env.demo) return new Response("The Lounge isn't connected to its database yet", { status: 503 });
   const secret = env.stripeWebhookSecret;
   if (!secret) return new Response("Not configured", { status: 503 });
   const raw = await request.text();

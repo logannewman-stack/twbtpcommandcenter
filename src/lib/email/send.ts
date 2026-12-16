@@ -67,7 +67,7 @@ export async function sendEmail(msg: OutgoingEmail): Promise<boolean> {
       await sql`update email_log set provider_id = ${body.id ?? null} where id = ${logId}`;
     } else if (env.isProduction) {
       // Never print an email (it may hold a sign in link) into the live site's logs.
-      throw new Error("Email is not set up yet: set EMAIL_PROVIDER=resend and RESEND_API_KEY in Vercel.");
+      throw new Error("Email is not set up yet: set RESEND_API_KEY in Vercel (the same key as the landing page).");
     } else {
       console.log(`\n[email:${msg.kind}] to ${msg.to}\nSubject: ${msg.subject}\n${msg.text}\n`);
     }

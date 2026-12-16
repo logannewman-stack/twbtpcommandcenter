@@ -51,3 +51,29 @@ describe("personaFor", () => {
     expect(PERSONAS.every((p) => p.email.endsWith("@example.com"))).toBe(true);
   });
 });
+
+describe("email on the live site", () => {
+  it("turns on with Resend's key alone, and stays off without it", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("LOUNGE_DEMO", "off");
+    vi.stubEnv("EMAIL_PROVIDER", "");
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(env.emailProvider).toBe("console");
+    expect(env.canSendEmail).toBe(false);
+    vi.stubEnv("RESEND_API_KEY", "re_test_only");
+    expect(env.emailProvider).toBe("resend");
+    expect(env.canSendEmail).toBe(true);
+  });
+
+  it("can be kept off with EMAIL_PROVIDER=console, and isn't on with EMAIL_PROVIDER=resend but no key", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("LOUNGE_DEMO", "off");
+    vi.stubEnv("EMAIL_PROVIDER", "console");
+    vi.stubEnv("RESEND_API_KEY", "re_test_only");
+    expect(env.emailProvider).toBe("console");
+    expect(env.canSendEmail).toBe(false);
+    vi.stubEnv("EMAIL_PROVIDER", "resend");
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(env.canSendEmail).toBe(false);
+  });
+});

@@ -103,6 +103,25 @@ describe("checkout webhook", () => {
     expect(e).toMatchObject({ email: "jenna@example.com", firstName: "Jenna", lastName: "Lee Morales", level: "legacy", paymentPlan: "6", levelGuessed: false });
   });
 
+  it("reads the level and plan the landing page puts on its Payment Links", () => {
+    const e = enrollmentFromCheckout({ id: "cs_3", customer_details: { email: "p@b.co", name: "Priya Shah" }, client_reference_id: "concierge_6" })!;
+    expect(e).toMatchObject({ level: "concierge", paymentPlan: "6", levelGuessed: false });
+    const full = enrollmentFromCheckout({ id: "cs_4", customer_email: "m@b.co", client_reference_id: "becoming_full" })!;
+    expect(full).toMatchObject({ level: "becoming", paymentPlan: "full", levelGuessed: false });
+    const legacy = enrollmentFromCheckout({ id: "cs_5", customer_email: "j@b.co", client_reference_id: "legacy_12", metadata: {} })!;
+    expect(legacy).toMatchObject({ level: "legacy", paymentPlan: "12", levelGuessed: false });
+  });
+
+  it("lets metadata win over the link's reference", () => {
+    const e = enrollmentFromCheckout({
+      id: "cs_6",
+      customer_email: "a@b.co",
+      client_reference_id: "becoming_3",
+      metadata: { level: "concierge", payment_plan: "full" },
+    })!;
+    expect(e).toMatchObject({ level: "concierge", paymentPlan: "full" });
+  });
+
   it("falls back to The Becoming Year and flags it when the level is missing", () => {
     const e = enrollmentFromCheckout({ id: "cs_2", customer_email: "a@b.co", metadata: {} })!;
     expect(e.level).toBe("becoming");

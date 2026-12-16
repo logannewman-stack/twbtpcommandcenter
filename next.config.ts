@@ -2,6 +2,18 @@ import type { NextConfig } from "next";
 
 // The Owners' Lounge lives under /lounge on thewomanbehindthepractice.com.
 // The landing page project rewrites /lounge/* to this deployment (see README).
+/** Leah's own address (with and without www), plus APP_URL if it is somewhere else. */
+function allowedOrigins(): string[] {
+  const hosts = ["thewomanbehindthepractice.com", "www.thewomanbehindthepractice.com"];
+  try {
+    const app = process.env.APP_URL ? new URL(process.env.APP_URL).host : "";
+    if (app && !hosts.includes(app)) hosts.push(app);
+  } catch {
+    // a malformed APP_URL changes nothing here
+  }
+  return hosts;
+}
+
 const nextConfig: NextConfig = {
   basePath: "/lounge",
   poweredByHeader: false,
@@ -20,6 +32,8 @@ const nextConfig: NextConfig = {
     serverActions: {
       // Blueprint PDFs and phone photos of vision boards can be large.
       bodySizeLimit: "30mb",
+      // Forms sent from Leah's own address, which the landing page passes through to this site.
+      allowedOrigins: allowedOrigins(),
     },
   },
   async redirects() {

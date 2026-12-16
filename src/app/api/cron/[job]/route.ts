@@ -18,6 +18,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ job:
   if (!secret) return new Response("Not configured", { status: 503 });
   if (!safeEqual(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) return new Response("Unauthorized", { status: 401 });
 
+  // The preview's sample women never get email, so there is nothing to run.
+  if (env.demo) return Response.json({ ok: true, skipped: "preview" });
   const { job } = await params;
   const names = job === "hourly" ? (Object.keys(JOBS) as (keyof typeof JOBS)[]) : job in JOBS ? [job as keyof typeof JOBS] : [];
   if (!names.length) return new Response("Unknown job", { status: 404 });

@@ -220,8 +220,8 @@ The short path, in order. Each step is explained further down.
 
 1. **Database and files:** in Vercel, **Storage**, connect **Supabase** to this project for **Production** (step 1 below).
 2. **Settings, Environment Variables** (Production): `ADMIN_EMAIL` (Leah's email first) and `PREVIEW_PASS` (step 1 below).
-3. **Email:** in Resend, add the domain and its DNS records, then set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`
-   and `EMAIL_REPLY_TO` (step 3 below). If the domain is still verifying, go on: **Copy join link** works without email.
+3. **Email:** set `RESEND_API_KEY` to the same key as the landing page (Vercel project `leahlanding1`, whose domain is
+   already verified in Resend). The key alone turns email on (step 3 below). Without it, **Copy join link** works instead.
 4. **Redeploy** (Deployments, the newest one's menu, Redeploy), then check `/lounge/api/status`.
 5. **Leah comes in:** at `/lounge/auth/pass` with her email and the preview pass, then opens `/lounge/account` (also under
    her name at the bottom of the menu, "Change my password") to choose her password. From then on she signs in at
@@ -281,16 +281,15 @@ turns them into team. To take someone off entirely, use **Take off the team** in
    sends twice. To run a job by hand:
    `curl -H "Authorization: Bearer $CRON_SECRET" https://twbtpcommandcenter.vercel.app/lounge/api/cron/friday-summary`
 3. **Remove the sample women** in Leah's Desk.
-4. **Her own address.** To serve the Lounge at `thewomanbehindthepractice.com/lounge`, add this to the **landing page**
-   project's `next.config` (or the same in its `vercel.json`), set `APP_URL=https://thewomanbehindthepractice.com` here, and
-   redeploy both:
-   ```js
-   async rewrites() {
-     return [
-       { source: "/lounge", destination: "https://twbtpcommandcenter.vercel.app/lounge" },
-       { source: "/lounge/:path*", destination: "https://twbtpcommandcenter.vercel.app/lounge/:path*" },
-     ];
-   }
+4. **Her own address.** The landing page (repository `leahlanding1`) serves the Lounge at
+   `www.thewomanbehindthepractice.com/lounge` with these two rewrites in its `vercel.json`. Set
+   `APP_URL=https://www.thewomanbehindthepractice.com` here so links in emails use it, and redeploy. Forms sent from that
+   address are accepted (`serverActions.allowedOrigins` in `next.config.ts`). The landing page's `vercel.json`:
+   ```json
+   "rewrites": [
+     { "source": "/lounge", "destination": "https://twbtpcommandcenter.vercel.app/lounge" },
+     { "source": "/lounge/:path*", "destination": "https://twbtpcommandcenter.vercel.app/lounge/:path*" }
+   ]
    ```
    Links between the two sites are plain `<a>` links.
 
@@ -302,21 +301,22 @@ On the live site, email is never printed to the logs: until Resend is set up, em
 
 ### 3. Email (Resend)
 
-1. Add the domain `thewomanbehindthepractice.com` in Resend and add the DNS records it gives you (SPF, DKIM and a DMARC record),
-   so emails don't land in spam.
-2. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM="Leah Roling <leah@thewomanbehindthepractice.com>"` and
-   `EMAIL_REPLY_TO` to Leah's inbox.
+`thewomanbehindthepractice.com` is already verified in Resend: the landing page sends the assessment emails from it.
+
+1. Set `RESEND_API_KEY` to the landing page's key (or a new one from the same Resend account). That alone turns email on;
+   `EMAIL_PROVIDER=resend` is optional, and `EMAIL_PROVIDER=console` keeps email off even with a key.
+2. Optional: `EMAIL_FROM` (default `Leah Roling <leah@thewomanbehindthepractice.com>`) and `EMAIL_REPLY_TO`, Leah's inbox.
 
 ### 4. Enrollment (Stripe) to invitation
 
-On each Checkout Session the landing page creates, set metadata:
+The landing page sells through Stripe Payment Links. Its Explore Enrollment button adds `client_reference_id` to the link
+(`concierge_6`, `becoming_full`: the level, then the plan), Stripe copies it onto the checkout, and the webhook reads it.
+`metadata.level` and `metadata.payment_plan` on a checkout work too, and win when both are there.
 
-```js
-metadata: { level: "becoming" | "legacy" | "concierge", payment_plan: "full" | "3" | "6" | "12" }
-```
-
-Then add a webhook endpoint in Stripe for `https://thewomanbehindthepractice.com/lounge/api/webhooks/stripe` with the events
-`checkout.session.completed` and `checkout.session.async_payment_succeeded`, and put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+In Leah's Stripe account, **Developers, Webhooks, Add endpoint**: `https://twbtpcommandcenter.vercel.app/lounge/api/webhooks/stripe`,
+events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Put its signing secret in
+`STRIPE_WEBHOOK_SECRET` and redeploy. While the Lounge is still the open preview, the webhook answers 503 and Stripe keeps
+retrying for three days, so a checkout made before the database is connected still arrives.
 A paid checkout creates her member record and sends her invitation once, even if Stripe sends the event again. If a checkout
 has no level, she is added as The Becoming Year and the log says so; Leah can change it in Leah's Desk. Leah can also add
 anyone by hand in Leah's Desk.
@@ -326,7 +326,10 @@ If the landing page uses another checkout, the same flow is a few lines: call `c
 
 ### 5. Capacity Assessment results
 
-The assessment at `/assessment` should send each result to this site:
+The landing page's `/api/assessment` already sends each new result here once `ASSESSMENT_WEBHOOK_SECRET` holds the same value
+in both Vercel projects (`twbtpcommandcenter` and `leahlanding1`). Its `/api/status` shows `"lounge": true` when it's on.
+While the Lounge is still the open preview, it refuses results (nothing real goes into the preview), and the landing page
+carries on as before. The request:
 
 ```
 POST https://thewomanbehindthepractice.com/lounge/api/assessment

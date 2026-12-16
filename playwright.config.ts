@@ -38,6 +38,8 @@ export default defineConfig({
         PREVIEW_PASS: "e2e-only-preview-pass-0123456789",
         LOUNGE_TODAY: "",
         CRON_SECRET: "e2e-cron",
+        STRIPE_WEBHOOK_SECRET: "whsec_e2e_only",
+        ASSESSMENT_WEBHOOK_SECRET: "e2e-assessment-secret",
       },
     },
     {
@@ -53,6 +55,10 @@ export default defineConfig({
         // Real admin addresses must never reach the preview's sample database.
         ADMIN_EMAIL: "someone.real@example.org",
         LOUNGE_TODAY: "",
+        // Set as they will be on the live site before its database is connected: the preview still refuses real data.
+        CRON_SECRET: "e2e-cron",
+        STRIPE_WEBHOOK_SECRET: "whsec_e2e_only",
+        ASSESSMENT_WEBHOOK_SECRET: "e2e-assessment-secret",
       },
     },
     {

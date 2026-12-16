@@ -97,7 +97,7 @@ export async function GET() {
     detail: emailOk
       ? "Sending through Resend."
       : live
-        ? "Set EMAIL_PROVIDER=resend and RESEND_API_KEY, after adding the domain in Resend. Until then, use Copy join link in People and invitations."
+        ? "Set RESEND_API_KEY in Vercel: the same key as the landing page (project leahlanding1). Until then, use Copy join link in People and invitations."
         : "Printed to the terminal (local preview).",
   });
   const storageOk = env.storageProvider === "supabase" && Boolean(env.supabaseUrl && env.supabaseServiceKey);
