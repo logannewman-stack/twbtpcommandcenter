@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDatabaseUrl, connection, databaseUrlFromEnv, sslFor } from "@/lib/db-config";
+import { cleanDatabaseUrl, connection, databaseUrlFromEnv, readSetting, sslFor } from "@/lib/db-config";
 
 const SUPA = "postgres://postgres.abc:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres";
 
@@ -8,6 +8,22 @@ describe("databaseUrlFromEnv", () => {
     expect(databaseUrlFromEnv({ DATABASE_URL: "postgres://a/x", POSTGRES_URL: "postgres://b/y" })).toBe("postgres://a/x");
     expect(databaseUrlFromEnv({ POSTGRES_URL: "postgres://b/y" })).toBe("postgres://b/y");
     expect(databaseUrlFromEnv({ DATABASE_URL: "  " })).toBeUndefined();
+  });
+
+  it("finds a database connected with a prefix in Vercel's Storage tab", () => {
+    const e = { STORAGE_POSTGRES_URL: "postgres://c/z", STORAGE_POSTGRES_URL_NON_POOLING: "postgres://d/z" };
+    expect(databaseUrlFromEnv(e)).toBe("postgres://c/z");
+    expect(databaseUrlFromEnv({ ...e, POSTGRES_URL: "postgres://b/y" })).toBe("postgres://b/y");
+    expect(databaseUrlFromEnv({ TEST_DATABASE_URL: "postgres://t/t", SHADOW_DATABASE_URL: "postgres://s/s" })).toBeUndefined();
+  });
+});
+
+describe("readSetting", () => {
+  it("prefers the plain name, then a prefixed one that isn't for the browser", () => {
+    expect(readSetting("SUPABASE_URL", { SUPABASE_URL: "https://a", STORAGE_SUPABASE_URL: "https://b" })).toBe("https://a");
+    expect(readSetting("SUPABASE_URL", { STORAGE_NEXT_PUBLIC_SUPABASE_URL: "https://p", STORAGE_SUPABASE_URL: "https://b" })).toBe("https://b");
+    expect(readSetting("SUPABASE_SERVICE_ROLE_KEY", { LOUNGE_SUPABASE_SERVICE_ROLE_KEY: "k" })).toBe("k");
+    expect(readSetting("SUPABASE_SECRET_KEY", { NOT_IT: "x" })).toBeUndefined();
   });
 });
 

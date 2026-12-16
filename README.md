@@ -314,7 +314,8 @@ turns them into team. To take someone off entirely, use **Take off the team** in
 
 Prefer to set things up by hand instead of the Storage tab? Create a Supabase project, and set `DATABASE_URL` (Connect,
 Transaction pooler, with your password filled in), `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings, API).
-Leave out `APP_SECRET` and `STORAGE_PROVIDER` and they follow from those.
+Leave out `APP_SECRET` and `STORAGE_PROVIDER` and they follow from those. If a prefix was typed when connecting in the
+Storage tab (`STORAGE_POSTGRES_URL`, `STORAGE_SUPABASE_URL` and so on), the Lounge finds those names too.
 
 On the live site, email is never printed to the logs: until Resend is set up, emails are simply not sent.
 

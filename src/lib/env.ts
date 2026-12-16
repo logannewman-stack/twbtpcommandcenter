@@ -2,7 +2,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { connection, databaseUrlFromEnv } from "./db-config";
+import { connection, databaseUrlFromEnv, readSetting } from "./db-config";
 
 export const BASE_PATH = "/lounge";
 
@@ -147,10 +147,10 @@ export const env = {
     return this.supabaseUrl && this.supabaseServiceKey ? "supabase" : "local";
   },
   get supabaseUrl() {
-    return (read("SUPABASE_URL") ?? read("NEXT_PUBLIC_SUPABASE_URL"))?.replace(/\/$/, "");
+    return (read("SUPABASE_URL") ?? read("NEXT_PUBLIC_SUPABASE_URL") ?? readSetting("SUPABASE_URL"))?.replace(/\/$/, "");
   },
   get supabaseServiceKey() {
-    return read("SUPABASE_SERVICE_ROLE_KEY") ?? read("SUPABASE_SECRET_KEY");
+    return read("SUPABASE_SERVICE_ROLE_KEY") ?? read("SUPABASE_SECRET_KEY") ?? readSetting("SUPABASE_SERVICE_ROLE_KEY") ?? readSetting("SUPABASE_SECRET_KEY");
   },
   get supabaseBucket() {
     return read("SUPABASE_BUCKET") ?? "lounge-private";

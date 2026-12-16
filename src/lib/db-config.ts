@@ -7,12 +7,28 @@
  */
 type Vars = Record<string, string | undefined>;
 
+/**
+ * A setting by its name, or, when it isn't there, by the same name with a prefix in front.
+ * Vercel's Storage tab offers a prefix when a database is connected (STORAGE_POSTGRES_URL in
+ * place of POSTGRES_URL), so a connection made either way is found.
+ */
+export function readSetting(name: string, e: Vars = process.env): string | undefined {
+  const exact = e[name]?.trim();
+  if (exact) return exact;
+  const prefixed = Object.keys(e)
+    .filter((k) => k.endsWith(`_${name}`) && e[k]?.trim())
+    .sort((a, b) => Number(a.includes("NEXT_PUBLIC")) - Number(b.includes("NEXT_PUBLIC")) || a.localeCompare(b));
+  return prefixed.length ? e[prefixed[0]]!.trim() : undefined;
+}
+
 export function databaseUrlFromEnv(e: Vars = process.env): string | undefined {
   for (const name of ["DATABASE_URL", "POSTGRES_URL"]) {
     const v = e[name];
     if (v && v.trim()) return v.trim();
   }
-  return undefined;
+  // Only the name Vercel's Supabase connection sets: a stray *_DATABASE_URL (a test or shadow
+  // database) must never be mistaken for the live one.
+  return readSetting("POSTGRES_URL", e);
 }
 
 /**
