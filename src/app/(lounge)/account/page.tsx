@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -37,6 +38,15 @@ export default async function AccountPage() {
             {pw ? "Change your password" : "Choose a password"}
           </p>
           <PasswordForm hasPassword={Boolean(pw)} />
+        </section>
+        <section className="card stack-sm" aria-labelledby="tour-again">
+          <p className="label" id="tour-again">
+            A quick tour
+          </p>
+          <p style={{ margin: 0 }}>A short walk through {me.role === "client" ? "your courses" : "each room"}, whenever you&apos;d like a refresher.</p>
+          <Link className="btn" href="/account?tour=1" style={{ alignSelf: "flex-start" }}>
+            Take the tour
+          </Link>
         </section>
       </div>
     </div>

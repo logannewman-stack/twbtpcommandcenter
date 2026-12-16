@@ -44,7 +44,7 @@ test("the preview bar shows each woman's view, and Leah's", async ({ page }) => 
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(note)).toBeVisible();
 
-  await page.getByRole("region", { name: "About this preview" }).getByRole("link", { name: /Leah/ }).click();
+  await page.getByRole("region", { name: "About this preview" }).getByRole("link", { name: /^Leah/ }).click();
   await expect(page).toHaveURL(/\/lounge\/private$/);
   await expect(page.getByText("Priya Shah").first()).toBeVisible();
   await page.goto("/lounge/desk");
@@ -159,4 +159,20 @@ test("the preview shows a course client and Leah's courses", async ({ page }) =>
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, "the course editor scrolls sideways").toBeLessThanOrEqual(1);
+});
+
+test("Leah's team sees the Desk, but not the private lines or notes shared with Leah", async ({ page }) => {
+  await page.goto("/lounge/preview/sam?to=/desk");
+  await expect(page).toHaveURL(/\/lounge\/desk$/);
+  await expect(page.getByRole("heading", { name: "Everything you need to care for the twenty." })).toBeVisible();
+  await expect(page.getByText("Notes shared with you")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Private lines", exact: true })).toHaveCount(0);
+  // The private lines send the team back to the Desk.
+  await page.goto("/lounge/private");
+  await expect(page).toHaveURL(/\/lounge\/desk$/);
+  // People and invitations shows the team, but only Leah can change it.
+  await page.goto("/lounge/desk/people");
+  await expect(page.getByRole("heading", { name: "Your team" }).or(page.getByText("Your team", { exact: true })).first()).toBeVisible();
+  await expect(page.getByText("Add someone to your team")).toHaveCount(0);
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
 });

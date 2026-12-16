@@ -212,3 +212,42 @@ test("the preview pass lets only Leah's team in, without email", async ({ page }
   await expect(page.getByText("Sample women are in the Lounge")).toBeVisible();
 });
 
+
+test("the walkthrough opens once on her first visit and anytime she asks", async ({ page }) => {
+  // A woman who has never seen it: it opens by itself, shows each room behind the card, and once
+  // set aside it stays aside.
+  await db`update members set tour_seen_at = null where lower(email) = ${JENNA}`;
+  await signIn(page, JENNA);
+  const tour = page.getByRole("dialog");
+  await expect(tour).toBeVisible();
+  await expect(tour).toContainText("A quick look around");
+  await expect(tour.getByRole("heading")).toContainText("Jenna");
+  expect(copyProblems(await tour.innerText())).toEqual([]);
+  await tour.getByRole("button", { name: "Show me around" }).click();
+  await expect(tour).toContainText("1 of");
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/\/lounge\/library$/);
+  await expect(tour.getByRole("heading")).toHaveText("The Library");
+  expect(copyProblems(await tour.innerText())).toEqual([]);
+  await tour.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/lounge$/);
+  await tour.getByRole("button", { name: "Skip the tour" }).click();
+  await expect(tour).toBeHidden();
+  await expect.poll(async () => (await db`select tour_seen_at from members where lower(email) = ${JENNA}`)[0].tour_seen_at).not.toBeNull();
+  await page.reload();
+  await expect(page.locator("main h1").first()).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  // Taken again from Get to Know Me, all the way to the end.
+  await page.goto("/lounge/me?tour=1");
+  await expect(tour).toBeVisible();
+  await expect(page).toHaveURL(/\/lounge\/me$/);
+  await tour.getByRole("button", { name: "Show me around" }).click();
+  for (let i = 0; i < 20 && (await tour.getByRole("button", { name: "Next" }).isVisible()); i++) {
+    await tour.getByRole("button", { name: "Next" }).click();
+    expect(copyProblems(await tour.innerText())).toEqual([]);
+  }
+  await tour.getByRole("button", { name: "Start here" }).click();
+  await expect(tour).toBeHidden();
+  await expect(page).toHaveURL(/\/lounge$/);
+});

@@ -13,6 +13,8 @@ import { Avatar } from "@/components/Avatar";
 import type { IconName } from "@/components/Icons";
 import { BottomBar, MeLink, SideNav } from "@/components/Nav";
 import { PreviewBar } from "@/components/PreviewBar";
+import { Tour } from "@/components/Tour";
+import { tourFor } from "@/lib/tour";
 import { Toaster } from "@/components/Toaster";
 import { signOut } from "@/app/actions/auth";
 import { DOWNLOAD_ONLY_AT, phaseFor } from "@/lib/lifecycle";
@@ -30,7 +32,8 @@ export default async function LoungeLayout({ children }: { children: React.React
 
   // The Concierge Year's private line with Leah (and Leah's view of all of them).
   const extra: { href: string; label: string; icon: IconName; count?: number }[] = [];
-  if (me.role === "member" && (await courseCountFor(me)) > 0) {
+  const hasCourses = me.role === "member" && (await courseCountFor(me)) > 0;
+  if (hasCourses) {
     extra.push({ href: "/courses", label: "Courses", icon: "course" });
   }
   if ((me.level === "concierge" && me.role === "member") || (isAdmin && !me.team)) {
@@ -112,6 +115,14 @@ export default async function LoungeLayout({ children }: { children: React.React
         </main>
       </div>
       {phase !== "download_only" && <BottomBar isAdmin={isAdmin} extra={extra} client={isClient} />}
+      {phase !== "download_only" && (
+        <Suspense>
+          <Tour
+            stops={tourFor({ role: me.role, team: me.team, level: me.level, firstName: me.first_name, hasCourses })}
+            autoOpen={!me.tour_seen_at && phase === "open"}
+          />
+        </Suspense>
+      )}
       <Toaster />
     </div>
   );

@@ -314,6 +314,9 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
   }
 
   await fillSampleCourses(sql, ids, opts);
+  // Sample women, and Kelly, have already seen the walkthrough; real women are never touched here.
+  await sql`update members set tour_seen_at = coalesce(tour_seen_at, now())
+            where lower(email) like ${"%@" + SAMPLE_DOMAIN} or lower(email) = ${SAMPLE_CLIENT_EMAIL.toLowerCase()}`;
 
   return opts.files
     ? "Twenty sample women are in the Lounge, with posts, the Wall, Book Club, Buddies and Blueprints."

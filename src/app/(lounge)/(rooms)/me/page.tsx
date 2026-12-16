@@ -141,6 +141,13 @@ export default async function MePage() {
             </Link>
           </div>
           <div className="card stack-sm">
+            <p className="label">A quick tour</p>
+            <p>A short walk through each room: what it&apos;s for and what you can do there. Two minutes, start to finish.</p>
+            <Link className="btn" href="/me?tour=1" style={{ alignSelf: "flex-start" }}>
+              Take the tour
+            </Link>
+          </div>
+          <div className="card stack-sm">
             <p className="label">Your things</p>
             <p>Download your private notes and everything you&apos;ve shared at the Table, anytime. Your Blueprint downloads from My Blueprint.</p>
             <a className="btn" href="/lounge/me/export" style={{ alignSelf: "flex-start" }}>

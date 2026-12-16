@@ -18,6 +18,8 @@ export type Member = {
   library_seen_at: Date | null;
   calendar_token: string;
   guide_dismissed: boolean;
+  /** When she finished or set aside the walkthrough; null shows it on her first visit. */
+  tour_seen_at: Date | null;
   retake_reminder: boolean;
   invited_at: Date | null;
   calendar_fetched_at: Date | null;

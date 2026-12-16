@@ -5907,3 +5907,135 @@ details.card.disclosure > summary strong {
 .team-row .people-actions {
   margin-left: auto;
 }
+
+/* The walkthrough: a card that steps through each room, with the room itself showing behind it.
+   A sheet from the bottom on a phone, a card in the lower right on a wide screen, so the room
+   stays in view. */
+.tour {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  inset: auto 0 0 0;
+  position: fixed;
+  overflow: visible;
+}
+.tour::backdrop {
+  background: rgba(14, 26, 45, 0.28);
+}
+.tour-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-lg);
+  padding: 22px 22px calc(22px + env(safe-area-inset-bottom));
+  color: var(--body);
+  animation: tour-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes tour-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-card {
+    animation: none;
+  }
+}
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tour-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--gold-light);
+}
+.tour-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.tour-skip {
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tour-skip:hover {
+  color: var(--navy);
+}
+.tour-count {
+  margin: 16px 0 4px;
+}
+.tour-title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--navy);
+  margin: 0;
+}
+.tour-body {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 46ch;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+.tour-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 45%;
+}
+.tour-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.tour-dots i[data-on="true"] {
+  background: var(--gold);
+}
+.tour-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (min-width: 960px) {
+  .tour {
+    inset: auto 32px 32px auto;
+    width: 420px;
+  }
+  .tour-card {
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 26px;
+  }
+  .tour::backdrop {
+    background: rgba(14, 26, 45, 0.14);
+  }
+}

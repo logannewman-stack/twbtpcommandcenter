@@ -35,9 +35,14 @@ export function FirstVisitGuide({ calendarLinks, done }: { calendarLinks: Links;
           <div className="progress" role="progressbar" aria-label="First steps" aria-valuemin={0} aria-valuemax={3} aria-valuenow={count}>
             <i style={{ width: `${(count / 3) * 100}%` }} />
           </div>
-          <button type="button" className="link-btn" disabled={pending} onClick={() => start(() => dismissGuide())}>
-            Set these aside
-          </button>
+          <span className="row" style={{ gap: 14 }}>
+            <Link className="link-btn" href="/?tour=1">
+              Take a quick tour
+            </Link>
+            <button type="button" className="link-btn" disabled={pending} onClick={() => start(() => dismissGuide())}>
+              Set these aside
+            </button>
+          </span>
         </div>
       </div>
 
