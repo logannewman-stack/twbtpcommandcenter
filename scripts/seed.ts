@@ -9,6 +9,7 @@ import postgres from "postgres";
 import { connection } from "../src/lib/db-config";
 import { parseAdminEmails } from "../src/lib/env";
 import { fillSampleWomen } from "../src/lib/sample-women";
+import { attachLibraryFiles, describeLibraryFiles, LIBRARY_BLOB_PREFIX } from "../src/lib/setup/library-files";
 import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
 import { LIBRARY, seedProgram } from "../src/lib/setup/program-seed";
 import { loadEnv } from "./lib/load-env";
@@ -43,6 +44,36 @@ async function uploadLibrary(dir: string) {
   }
 }
 
+// BLOB_READ_WRITE_TOKEN: the private Blob store holding copies of Leah's Library PDFs. Each one is
+// attached to its Library item the first time there is real file storage to put it in. Never stops
+// the deploy: if the copies can't be read this time, Leah can still add them in Leah's Desk.
+async function libraryFromBlob() {
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (!token) return;
+  const { putFile } = await storage();
+  const { env } = await import("../src/lib/env");
+  // On Vercel only real file storage will do: a file kept on the build machine is gone at runtime.
+  if ((process.env.VERCEL || env.isProduction) && env.storageProvider !== "supabase") {
+    console.log("Library PDFs: waiting for file storage (connect Supabase).");
+    return;
+  }
+  try {
+    const { get } = await import("@vercel/blob");
+    const result = await attachLibraryFiles(
+      sql,
+      async (slug) => {
+        const found = await get(`${LIBRARY_BLOB_PREFIX}${slug}.pdf`, { access: "private", token });
+        if (!found || found.statusCode !== 200 || !found.stream) return null;
+        return Buffer.from(await new Response(found.stream).arrayBuffer());
+      },
+      (key, body) => putFile(key, body, "application/pdf"),
+    );
+    console.log(describeLibraryFiles(result));
+  } catch (e) {
+    console.log(`Library PDFs: not attached this time (${(e as Error).message}). Leah can add them in Leah's Desk; the next deploy tries again.`);
+  }
+}
+
 async function main() {
   await seedProgram(
     sql,
@@ -63,6 +94,7 @@ async function main() {
     );
   }
   if (libraryDirArg) await uploadLibrary(libraryDirArg.split("=")[1]);
+  await libraryFromBlob();
   if (SAMPLE) {
     console.log(await fillSampleWomen(sql, { files: true }));
     console.log("Sign in as jenna.morales@example.com or leah@example.com.");

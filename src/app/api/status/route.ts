@@ -135,6 +135,22 @@ export async function GET() {
       });
     }
   }
+  if (dbOk && !demo) {
+    // The Library's PDFs: how many items have one, and the titles still waiting.
+    const items = await sql<{ title: string; has: boolean }[]>`
+      select title, (file_path is not null or link_url is not null) as has from library_items where not hidden order by sort, title`.catch(() => []);
+    if (items.length) {
+      const waiting = items.filter((i) => !i.has).map((i) => i.title);
+      invite.push({
+        name: "Library",
+        ok: waiting.length === 0,
+        later: true,
+        detail: waiting.length
+          ? `${items.length - waiting.length} of ${items.length} have their PDF. Still to add in Leah's Desk, Library: ${waiting.join(", ")}.`
+          : `All ${items.length} have their PDF or link.`,
+      });
+    }
+  }
   if (pass) invite.push({ name: "Preview pass", ok: !live, detail: "Still on. Delete PREVIEW_PASS in Vercel once email works." });
   invite.push({
     name: "Own address",

@@ -279,8 +279,12 @@ YouTube as unlisted, pasted as a link. On Supabase Pro the limit can be raised (
 Every production deploy repeats step 3 safely: it only adds what is new, never loads sample women by itself, and never
 overwrites anything Leah has edited. If that step fails, the deploy stops and the live site stays as it was.
 
-The Library's PDFs: Leah adds each one in **Leah's Desk, Add to the Library** (or attaches a file to an item that is already
-there). To load them all at once from a computer instead:
+The Library's PDFs come in by themselves. Copies of Leah's PDFs from the Drive folder are kept in a private Vercel Blob
+store, `lounge-library`, connected to this project (so `BLOB_READ_WRITE_TOKEN` is set), each at `library/<slug>.pdf`. On
+the first production deploy with Supabase connected, the seed copies each one into the Lounge's file storage and attaches it
+to its Library item. It only fills an item that has no file: a PDF Leah uploads herself is never replaced. If the copies
+can't be read, the deploy goes on and the status page lists what is still missing. Leah can always add or replace a PDF in
+**Leah's Desk, Add to the Library** (or attach a file to an item that is already there). To load them from a computer instead:
 `DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run db:seed -- --library-dir=./library-files`
 (`./library-files` holds the PDFs from the Drive folder, named as they are there; the folder is ignored by git).
 
