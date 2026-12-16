@@ -8,7 +8,17 @@ import { toast } from "@/components/Toaster";
 type CourseOption = { id: string; title: string; status: string };
 
 /** Add several people at once: who they are, what they get, and whether to email them now. */
-export function InviteForm({ courses, preselect, levels }: { courses: CourseOption[]; preselect: string[]; levels: { key: string; label: string }[] }) {
+export function InviteForm({
+  courses,
+  preselect,
+  levels,
+  groups,
+}: {
+  courses: CourseOption[];
+  preselect: string[];
+  levels: { key: string; label: string }[];
+  groups: { id: string; name: string }[];
+}) {
   const ref = useRef<HTMLFormElement>(null);
   const [kind, setKind] = useState<"client" | "member">("client");
   // Rows copied from her member list (tabs between cells, a level on the rows): each woman comes
@@ -65,8 +75,8 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
         <label className={`kind-option${kind === "client" ? " is-on" : ""}`}>
           <input type="radio" name="kind" value="client" checked={kind === "client"} onChange={() => setKind("client")} />
           <span>
-            <strong>Courses only</strong>
-            <span className="small">Course clients see just their courses, nothing of the Lounge.</span>
+            <strong>Courses, coaching or a group</strong>
+            <span className="small">They see only what you give them, nothing of the Lounge.</span>
           </span>
         </label>
         <label className={`kind-option${kind === "member" ? " is-on" : ""}`}>
@@ -92,7 +102,7 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
       )}
 
       <fieldset className="tone-choice">
-        <legend className="field-label">{kind === "client" ? "Which courses?" : "Any courses too? (optional)"}</legend>
+        <legend className="field-label">Any courses? (optional)</legend>
         {courses.length ? (
           <div>
             {courses.map((c) => (
@@ -109,6 +119,27 @@ export function InviteForm({ courses, preselect, levels }: { courses: CourseOpti
           <p className="small" style={{ margin: 0 }}>
             No courses yet. Make one under Courses first.
           </p>
+        )}
+      </fieldset>
+
+      <fieldset className="tone-choice">
+        <legend className="field-label">Working with you (optional)</legend>
+        <label className="check" style={{ padding: "6px 0" }}>
+          <input type="checkbox" name="coaching" />
+          <span>One on one coaching: a private line with you</span>
+        </label>
+        {groups.length > 0 && (
+          <label className="field" style={{ marginTop: 6 }}>
+            <span>Add them to a group</span>
+            <select name="group_id" defaultValue="">
+              <option value="">No group</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
       </fieldset>
 

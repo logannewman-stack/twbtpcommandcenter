@@ -155,6 +155,45 @@ export function courseInvitationEmail(p: { firstName: string; email: string; lin
   };
 }
 
+/** Someone Leah coaches one on one, or brings into a group, with no course (yet). */
+export function coachingInvitationEmail(p: { firstName: string; email: string; link: string; coaching: boolean; groups: string[] }): Rendered {
+  const parts = [
+    ...(p.coaching ? ["a private line, just for the two of us, where you can write to me between sessions"] : []),
+    ...p.groups.map((g) => `a place for ${g}, to share with the women in it`),
+  ];
+  const what = parts.length ? parts.join(", and ") : "a private place for our work together";
+  const body =
+    para(`Hi ${esc(p.firstName)},`) +
+    para(`I'm so glad we're working together. Your private space with me is ready: ${esc(what)}.`) +
+    para("To come in, choose your password with the button below. After that, sign in anytime with your username and password.") +
+    usernameBox(p.email) +
+    para("I can't wait to hear from you.<br>Leah") +
+    linkNote();
+  return {
+    subject: "Your private space with Leah is ready",
+    html: layout({
+      eyebrow: "Leah Roling Coaching",
+      heading: `Welcome, ${p.firstName}.`,
+      bodyHtml: body,
+      button: { text: "Choose my password", href: p.link },
+      footerNote: "You're getting this because Leah invited you to work with her.",
+    }),
+    text: textBlock([
+      `Hi ${p.firstName},`,
+      "",
+      `I'm so glad we're working together. Your private space with me is ready: ${what}.`,
+      "",
+      "To come in, choose your password here:",
+      p.link,
+      "",
+      `Your username: ${p.email}`,
+      `After that, sign in anytime at ${loungeUrl("/login")}`,
+      "",
+      "Leah",
+    ]),
+  };
+}
+
 /** Someone joining Leah's team: what they'll help with, and what stays Leah's alone. */
 export function teamInvitationEmail(p: { firstName: string; email: string; link: string }): Rendered {
   const body =

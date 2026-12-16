@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { canWrite, isLeah, requireMember } from "@/lib/auth";
+import { canWrite, homeFor, isLeah, requireMember } from "@/lib/auth";
 import { getSetting } from "@/lib/data/program-data";
 import { allLines, markRead, thread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
 import { now, timeAgo } from "@/lib/time";
-import { initials } from "@/lib/types";
+import { hasPrivateLine, initials } from "@/lib/types";
 import { Avatar } from "@/components/Avatar";
 import { CompassRose } from "@/components/Icons";
 import { saveLineNote } from "@/app/actions/private";
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Private line" };
 const DEFAULT_NOTE = "Leah reads every note herself and replies within two working days.";
 
 export default async function PrivatePage() {
-  const me = await requireMember();
+  const me = await requireMember({ clients: true });
   const note = await getSetting<string>("private_line_note", DEFAULT_NOTE);
   const today = now();
   if (me.role === "admin" && !isLeah(me)) redirect("/desk");
@@ -34,7 +34,10 @@ export default async function PrivatePage() {
           <h1 className="page-title">
             Just you and <em>each of them.</em>
           </h1>
-          <p className="page-lede">The Concierge Year includes a private line to you. Only you and she can read it.</p>
+          <p className="page-lede">
+            The Concierge Year and everyone you coach one on one have a private line to you. Only you and each of them can read it. Turn
+            coaching on for anyone under People and invitations.
+          </p>
         </header>
         <div className="grid grid-main-side">
           <section className="card" aria-label="Lines">
@@ -47,6 +50,7 @@ export default async function PrivatePage() {
                       <span className="line-main">
                         <strong>
                           {l.first_name} {l.last_name}
+                          {l.coaching && <span className="tag tag--gold line-kind">Coaching</span>}
                         </strong>
                         <span className="meta">
                           {l.last_body ? `${l.last_from_leah ? "You: " : ""}${l.last_body.replace(/\s+/g, " ").slice(0, 90)}` : "No notes yet"}
@@ -61,7 +65,7 @@ export default async function PrivatePage() {
                 ))}
               </ul>
             ) : (
-              <p className="empty">No one is in The Concierge Year yet.</p>
+              <p className="empty">No private lines yet. The Concierge Year and your coaching clients each get one.</p>
             )}
           </section>
           <section className="card" aria-labelledby="promise">
@@ -81,7 +85,7 @@ export default async function PrivatePage() {
     );
   }
 
-  if (me.level !== "concierge") redirect("/");
+  if (!hasPrivateLine(me)) redirect(homeFor(me));
   const messages = await thread(me.id);
   await markRead(me.id, false);
   const photo = me.photo_path ? await signedUrl(me.photo_path) : null;
@@ -93,7 +97,7 @@ export default async function PrivatePage() {
         <p className="label">My line to Leah</p>
         <h1 className="display">Just you and Leah.</h1>
         <p style={{ maxWidth: "52ch", color: "rgba(251,248,242,.82)" }}>
-          Part of your Concierge Year. Bring a decision, a win, a hard day or a question you&apos;d rather not ask the group. {note}
+          {me.coaching ? "Part of your coaching with Leah." : "Part of your Concierge Year."} Bring a decision, a win, a hard day or a question you&apos;d rather not ask {me.role === "client" ? "anyone else" : "the group"}. {note}
         </p>
       </section>
       <section className="card line-card" aria-label="Your notes with Leah">

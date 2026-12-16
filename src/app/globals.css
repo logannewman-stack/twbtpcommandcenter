@@ -6039,3 +6039,119 @@ details.card.disclosure > summary strong {
     background: rgba(14, 26, 45, 0.14);
   }
 }
+
+/* Coaching and groups */
+.bottom-bar a {
+  min-width: 0;
+}
+.bottom-label {
+  max-width: 100%;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.line-kind {
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.group-people {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.group-people li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.group-replies {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 14px;
+}
+.group-post-foot {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+.group-reply {
+  flex: 1;
+  min-width: 0;
+}
+.group-reply summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+}
+.group-reply summary::-webkit-details-marker {
+  display: none;
+}
+.group-reply[open] summary {
+  margin-bottom: 10px;
+}
+.group-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.group-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line, rgba(20, 35, 60, 0.08));
+}
+.group-row:first-child {
+  border-top: 0;
+}
+.people-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.with-leah {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 720px) {
+  .with-leah {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.with-leah-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+  color: inherit;
+}
+.with-leah-card svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.with-leah-card svg.arrow {
+  width: 18px;
+  height: 18px;
+  opacity: 0.7;
+}
+.with-leah-card .stack-xs {
+  flex: 1;
+  min-width: 0;
+}
+.card--navy.with-leah-card svg {
+  color: var(--gold);
+}

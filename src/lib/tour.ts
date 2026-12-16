@@ -12,7 +12,34 @@ export type TourWho = {
   level?: "becoming" | "legacy" | "concierge";
   firstName: string;
   hasCourses?: boolean;
+  /** A private line with Leah: The Concierge Year, or coaching one on one. */
+  hasLine?: boolean;
+  /** Her first group, if she's in one. */
+  group?: { id: string; name: string };
 };
+
+function lineStop(who: TourWho): TourStop {
+  return {
+    key: "line",
+    href: "/private",
+    icon: "letter",
+    title: "My line to Leah",
+    body:
+      who.role === "member" && who.level === "concierge"
+        ? "Part of The Concierge Year: a private thread only you and Leah read. Write whenever something is on your heart."
+        : "Part of your coaching with Leah: a private thread only you and Leah read. Write between sessions whenever something comes up.",
+  };
+}
+
+function groupStop(group: { id: string; name: string }): TourStop {
+  return {
+    key: "group",
+    href: `/groups/${group.id}`,
+    icon: "people",
+    title: group.name,
+    body: "Your group's own table. Only the people in it can read what's shared here. Bring a question, a win, or what you're working through.",
+  };
+}
 
 export function tourFor(who: TourWho): TourStop[] {
   if (who.role === "client") return clientTour(who);
@@ -89,15 +116,8 @@ function loungeTour(who: TourWho): TourStop[] {
       body: "Get to know each other fast. The charts fill in as everyone answers Get to Know Me, and each woman has her own card.",
     },
   ];
-  if (who.level === "concierge") {
-    stops.push({
-      key: "line",
-      href: "/private",
-      icon: "letter",
-      title: "My line to Leah",
-      body: "Part of The Concierge Year: a private thread only you and Leah read. Write whenever something is on your heart.",
-    });
-  }
+  if (who.hasLine ?? who.level === "concierge") stops.push(lineStop(who));
+  if (who.group) stops.push(groupStop(who.group));
   if (who.hasCourses) {
     stops.push({
       key: "courses",
@@ -118,13 +138,16 @@ function loungeTour(who: TourWho): TourStop[] {
 }
 
 function clientTour(who: TourWho): TourStop[] {
-  return [
+  const extras = [...(who.hasLine ? [lineStop(who)] : []), ...(who.group ? [groupStop(who.group)] : [])];
+  const stops: TourStop[] = [
     {
       key: "hello",
       href: "/courses",
       icon: "spark",
       title: `Welcome in, ${who.firstName}.`,
-      body: "Your courses with Leah live here: every lesson, video and download in one private place. Here is a quick look around.",
+      body: extras.length
+        ? "Your work with Leah lives here, in one private place. Here is a quick look around."
+        : "Your courses with Leah live here: every lesson, video and download in one private place. Here is a quick look around.",
     },
     {
       key: "courses",
@@ -140,6 +163,7 @@ function clientTour(who: TourWho): TourStop[] {
       title: "Inside a lesson",
       body: "Watch the video, read along, and download any workbook or slides. Tap I've finished this lesson when you're ready; it's just for you.",
     },
+    ...extras,
     {
       key: "account",
       href: "/account",
@@ -148,6 +172,7 @@ function clientTour(who: TourWho): TourStop[] {
       body: "Your username is your email. Change your password here anytime, and take this tour again whenever you like.",
     },
   ];
+  return stops;
 }
 
 function deskTour(who: TourWho): TourStop[] {

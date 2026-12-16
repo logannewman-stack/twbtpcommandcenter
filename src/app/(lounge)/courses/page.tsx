@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireMember } from "@/lib/auth";
 import { coursesFor } from "@/lib/data/courses";
+import { groupsFor } from "@/lib/data/groups";
+import { privateLineUnread } from "@/lib/data/private-line";
+import { hasPrivateLine } from "@/lib/types";
 import { now, timeAgo } from "@/lib/time";
 import { CourseCover } from "@/components/CourseCover";
 import { Icon } from "@/components/Icons";
@@ -16,6 +19,11 @@ export default async function MyCoursesPage() {
   const started = courses.filter((c) => c.done > 0 && c.done < c.lessons).sort((a, b) => (b.last_done_at?.getTime() ?? 0) - (a.last_done_at?.getTime() ?? 0));
   const pickUp = started[0];
   const isClient = me.role === "client";
+  // Coaching clients and group members find their line to Leah and their groups here too.
+  const line = isClient && hasPrivateLine(me);
+  const unread = line ? await privateLineUnread(me) : 0;
+  const groups = isClient ? await groupsFor(me) : [];
+  const withLeah = line || groups.length > 0;
 
   return (
     <div className="stack">
@@ -25,9 +33,44 @@ export default async function MyCoursesPage() {
         <p className="page-lede">
           {courses.length
             ? "Go at your own pace. Your place is saved in every course, so you can pick up right where you left off."
-            : "When Leah opens a course for you, it will be right here."}
+            : withLeah
+              ? "Your work with Leah lives here, in one private place."
+              : "When Leah opens a course for you, it will be right here."}
         </p>
       </header>
+
+      {withLeah && (
+        <ul className="with-leah" aria-label="With Leah">
+          {line && (
+            <li>
+              <Link href="/private" className="card card--navy card--link with-leah-card">
+                <Icon name="letter" />
+                <span className="stack-xs">
+                  <span className="card-title" style={{ margin: 0 }}>
+                    My line to Leah
+                  </span>
+                  <span className="meta">{unread ? `${unread === 1 ? "A new note" : `${unread} new notes`} from Leah` : "Just you and Leah. Write anytime."}</span>
+                </span>
+                <Icon name="arrow" className="arrow" />
+              </Link>
+            </li>
+          )}
+          {groups.map((g) => (
+            <li key={g.id}>
+              <Link href={`/groups/${g.id}`} className="card card--link with-leah-card">
+                <Icon name="people" />
+                <span className="stack-xs">
+                  <span className="card-title" style={{ margin: 0 }}>
+                    {g.name}
+                  </span>
+                  <span className="meta">{g.unread ? `${g.unread} new since you last looked` : "Your group's own table"}</span>
+                </span>
+                <Icon name="arrow" className="arrow" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {pickUp && pickUp.next_lesson && (
         <Link href={`/courses/${pickUp.slug}/${pickUp.next_lesson}`} className="card card--navy card--link course-resume">
@@ -72,7 +115,7 @@ export default async function MyCoursesPage() {
             );
           })}
         </ul>
-      ) : (
+      ) : withLeah ? null : (
         <div className="card card--plain empty-state">
           <Icon name="course" className="empty-icon" />
           <p className="card-title" style={{ margin: 0 }}>

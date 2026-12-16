@@ -83,7 +83,12 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   const courses = courseIds.length
     ? await sql<{ id: string; title: string; status: string }[]>`select id, title, status from courses where id = any(${courseIds}::uuid[])`
     : [];
-  if (kind === "client" && !courses.length) return { error: "Choose at least one course for them, so there's something waiting when they come in." };
+  const coaching = form.get("coaching") === "on";
+  const groupId = String(form.get("group_id") ?? "");
+  const [group] = isId(groupId) ? await sql<{ id: string; name: string }[]>`select id, name from coaching_groups where id = ${groupId} and not archived` : [];
+  if (kind === "client" && !courses.length && !coaching && !group) {
+    return { error: "Choose a course, coaching or a group for them, so there's something waiting when they come in." };
+  }
   const wantsSend = form.get("send") === "on";
   const send = wantsSend && env.canSendEmail;
 
@@ -106,6 +111,13 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
     if (member.role === "member" && (await fillFromList(member.id, p))) filled++;
   }
   const everyone = [...newIds, ...oldIds];
+  // Coaching and a group come before the invitations go out, so each invitation says what's waiting.
+  if (coaching && everyone.length) await sql`update members set coaching = true where id = any(${everyone}::uuid[])`;
+  if (group && everyone.length) {
+    await sql`insert into coaching_group_members (group_id, member_id)
+              select ${group.id}, id from members where id = any(${everyone}::uuid[]) and role <> 'admin'
+              on conflict do nothing`;
+  }
   for (const c of courses) {
     if (everyone.length) {
       await sql`
@@ -136,6 +148,8 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   if (already.length) bits.push(`${list(already)} ${already.length === 1 ? "was" : "were"} already here${courses.length ? " and now " + (already.length === 1 ? "has" : "have") + " the course" + (courses.length === 1 ? "" : "s") : ""}`);
   if (skipped.length) bits.push(`${list(skipped)} ${skipped.length === 1 ? "is" : "are"} on your team, so left as is`);
   let message = `${bits.join(". ")}.`;
+  if (coaching && everyone.length) message += ` One on one coaching is on, so ${everyone.length === 1 ? "they have" : "each has"} a private line with you.`;
+  if (group && everyone.length) message += ` ${everyone.length === 1 ? "They're" : "They're all"} in ${group.name}.`;
   if (filled) message += ` Scores, true north and word for the year filled in for ${filled === 1 ? "one woman" : `${filled} women`}.`;
   if (heldNote) message += ` ${heldNote}`;
   if (wantsSend && !env.canSendEmail) {
@@ -149,6 +163,7 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   }
   if (courses.some((c) => c.status === "draft")) message += " A course you chose is still a draft; they'll see it once you publish.";
   refresh();
+  if (coaching) revalidatePath("/private");
   return { ok: true, message, problems: problems.length ? problems : undefined, problemLines: problems.length ? problemLines : undefined };
 }
 

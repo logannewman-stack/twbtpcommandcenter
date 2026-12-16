@@ -3,12 +3,13 @@ import { Suspense } from "react";
 import { homeFor, requireMember } from "@/lib/auth";
 import { courseCountFor } from "@/lib/data/courses";
 import { nextSession } from "@/lib/data/program-data";
+import { allGroups, groupsFor } from "@/lib/data/groups";
 import { privateLineUnread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
 import { env } from "@/lib/env";
 import { PERSONAS } from "@/lib/preview";
 import { formatDayLong, formatTimeRange, now, zonedParts } from "@/lib/time";
-import { fullName, initials } from "@/lib/types";
+import { fullName, hasPrivateLine, initials } from "@/lib/types";
 import { Avatar } from "@/components/Avatar";
 import type { IconName } from "@/components/Icons";
 import { BottomBar, MeLink, SideNav } from "@/components/Nav";
@@ -30,16 +31,21 @@ export default async function LoungeLayout({ children }: { children: React.React
   const next = await nextSession(now());
   const phase = phaseFor(me, now());
 
-  // The Concierge Year's private line with Leah (and Leah's view of all of them).
+  // Courses, the private line with Leah (The Concierge Year and coaching; Leah sees all of them),
+  // and any groups she's in.
   const extra: { href: string; label: string; icon: IconName; count?: number }[] = [];
   const hasCourses = me.role === "member" && (await courseCountFor(me)) > 0;
   if (hasCourses) {
     extra.push({ href: "/courses", label: "Courses", icon: "course" });
   }
-  if ((me.level === "concierge" && me.role === "member") || (isAdmin && !me.team)) {
+  const hasLine = hasPrivateLine(me);
+  if (hasLine || (isAdmin && !me.team)) {
     const unread = await privateLineUnread(me);
     extra.push({ href: "/private", label: isAdmin ? "Private lines" : "My line to Leah", icon: "letter", count: unread });
   }
+  const groups = isAdmin ? [] : await groupsFor(me);
+  for (const g of groups) extra.push({ href: `/groups/${g.id}`, label: g.name, icon: "people", count: g.unread });
+  if (isAdmin && (await allGroups()).length) extra.push({ href: "/groups", label: "Groups", icon: "people" });
 
   return (
     <div className="shell">
@@ -118,7 +124,15 @@ export default async function LoungeLayout({ children }: { children: React.React
       {phase !== "download_only" && (
         <Suspense>
           <Tour
-            stops={tourFor({ role: me.role, team: me.team, level: me.level, firstName: me.first_name, hasCourses })}
+            stops={tourFor({
+              role: me.role,
+              team: me.team,
+              level: me.level,
+              firstName: me.first_name,
+              hasCourses,
+              hasLine,
+              group: groups[0] ? { id: groups[0].id, name: groups[0].name } : undefined,
+            })}
             autoOpen={!me.tour_seen_at && phase === "open"}
           />
         </Suspense>

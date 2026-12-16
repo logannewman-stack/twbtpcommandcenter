@@ -49,6 +49,16 @@ export default function PrivacyPage() {
             often you post and share. She never sees a note you keep to yourself.
           </p>
           <p>
+            <strong>Leah&apos;s team</strong>, the few people who help her run the Lounge, see her Desk, so they can help with uploads and invitations. They never
+            see a private line, notes you share with Leah, or who wrote a post shared without a name.
+          </p>
+          <p>
+            <strong>A private line with Leah</strong>, part of The Concierge Year and of coaching with her, is read by you and Leah alone.
+          </p>
+          <p>
+            <strong>A group</strong> you&apos;re in is read only by the people in it, Leah and her team. Nothing written in a group shows up anywhere else.
+          </p>
+          <p>
             <strong>The person who looks after the site for Leah</strong> can reach the database to keep everything running. They don&apos;t read your words.
           </p>
         </section>

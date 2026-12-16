@@ -8,13 +8,17 @@ import { loungeUrl } from "@/lib/env";
 import { sendEmail } from "@/lib/email/send";
 import { privateLineEmail } from "@/lib/email/templates";
 import { setSetting } from "@/lib/data/program-data";
-import type { Member } from "@/lib/types";
+import { lineHolder } from "@/lib/data/private-line";
+import { hasPrivateLine, type Member } from "@/lib/types";
 
 export type LineState = { ok?: boolean; error?: string };
 
-/** Send a note on a private line. A Concierge woman writes on her own line; Leah writes on any. */
+/**
+ * Send a note on a private line. A Concierge woman or a coaching client writes on her own line;
+ * Leah writes on any.
+ */
 export async function sendPrivateMessage(_prev: LineState, form: FormData): Promise<LineState> {
-  const me = await requireMember();
+  const me = await requireMember({ clients: true });
   const body = z.string().trim().min(1).max(4000).safeParse(form.get("body"));
   if (!body.success) return { error: "Write a few words first." };
   if (me.role === "admin" && me.team) return { error: "The private lines are for Leah alone." };
@@ -22,10 +26,10 @@ export async function sendPrivateMessage(_prev: LineState, form: FormData): Prom
 
   let lineOwner: Member | undefined;
   if (isLeah) {
-    [lineOwner] = await sql<Member[]>`select * from members where id = ${String(form.get("member_id") ?? "")} and level = 'concierge'`;
+    lineOwner = await lineHolder(String(form.get("member_id") ?? ""));
     if (!lineOwner) return { error: "We couldn't find her line." };
   } else {
-    if (me.level !== "concierge") return { error: "The private line is part of The Concierge Year." };
+    if (!hasPrivateLine(me)) return { error: "The private line is part of The Concierge Year and coaching with Leah." };
     if (!canWrite(me)) return { error: "Your year has wrapped, so the line is read only now." };
     lineOwner = me;
   }

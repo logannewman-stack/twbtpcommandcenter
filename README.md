@@ -116,8 +116,8 @@ summary or Buddies. A client who enrolls in the year can be moved into the Loung
 courses and progress.
 
 **People and invitations** (Leah's menu) adds many people at once: one per line, name then email, or pasted from a
-spreadsheet. Leah chooses Courses only or The Owners' Lounge (and the level), which courses, and whether to email the
-invitations now. Each invitation carries the person's **username** (their email) and a button to **choose a password**; the
+spreadsheet. Leah chooses **Courses, coaching or a group** (outside the Lounge) or **The Owners' Lounge** (and the level),
+which courses, one on one coaching, a group, and whether to email the invitations now. Each invitation carries the person's **username** (their email) and a button to **choose a password**; the
 link works for 14 days, once. **Copy join link** makes a fresh link without sending anything, for Leah to text or email
 herself; it is the way in until email is set up. "Forgot your password" on the sign in page emails a link that works for an
 hour.
@@ -126,10 +126,52 @@ Passwords are kept as scrypt hashes in their own table (`member_passwords`), nev
 send one to a browser. Ten wrong passwords for one email in 15 minutes, and that email waits. Choosing a new password signs
 out every other device.
 
-## The Concierge Year's private line
+### Leah's member list
 
-Women in The Concierge Year see **Write to Leah** on Welcome and **My line to Leah** in the menu. It opens a private
-thread that only she and Leah can read. Leah has **Private lines** in her menu, with a count of unread notes (also shown on
+Rows copied straight from **The Owners' Lounge Member List** sheet (Name, Status, Level, Email, the Capacity Assessment day,
+the five scores, True north, Word for 2027, and the rest) paste into the same box, header row and all. The form notices the
+list and switches to The Owners' Lounge. Each woman comes in at the level on her row, with her scores saved as an assessment
+Leah entered (once; pasting again adds nothing twice), and her true north and word for the year filled in where the Desk has
+none yet, so an edit made in the Lounge is never undone. Anyone whose Status isn't in yet (Not yet, Pending, Waitlist and the
+like) is held back and named. Rows without an email go back into the box to fix. Her **word for the year** shows on My
+Blueprint, in Everyone's year, and can be set from the Blueprint upload on Leah's Desk.
+
+## Coaching and groups
+
+**One on one coaching.** Anyone can be coached by Leah: a client outside the Lounge, or a Lounge woman at any level. Tick
+**One on one coaching** when inviting them, or open **Coaching and groups** under their name in People and invitations.
+They get the same private line as The Concierge Year (below); Leah's Private lines list marks them **Coaching**. A coaching
+client who has no course is invited with a note about her private space with Leah instead of a course email, and her home
+shows her line and her groups.
+
+**Groups.** A group is a small circle Leah runs, like a mastermind or a cohort, with its own table: posts and replies with
+names, nothing anonymous. Leah starts one under **Your groups** in People and invitations, and puts people in it as she invites
+them or from **Coaching and groups** under their name. A group can mix Lounge women and clients. Each person sees her groups in
+her menu with a count of what's new. Only the people in a group, Leah and her team can open it; group posts live in their own
+tables (`group_posts`, `group_replies`), so nothing written in a group can reach a Lounge page, a Lounge email or another
+group. **Rename or close** a group from the same list; closing it takes it away from its people and keeps it for Leah.
+
+## Leah's team
+
+`TEAM_EMAIL` (Vercel, same format as `ADMIN_EMAIL`) lists the people who help Leah run the Lounge. They see Leah's Desk,
+Everyone's year, Courses, People and invitations and every group, so they can help with uploads, invitations and the
+Library. They never see a private line, the notes women share with Leah, or the name on a post shared without one; those stay
+with the people in `ADMIN_EMAIL`. Someone in both lists is treated as team. Leah can also **Add someone to your team** and
+**Take off the team** in People and invitations, and copy a teammate's join link there. The preview pass is for `ADMIN_EMAIL`
+only; a teammate comes in with a join link and a password.
+
+## The walkthrough
+
+The first time anyone signs in, a short walkthrough opens: one card per room, each opening its room behind it, in the order
+of the menu. Lounge women, course clients, coaching clients and Leah's Desk each get their own stops. **Skip the tour**, Escape
+or **Start here** set it aside for good (`members.tour_seen_at`). **Take the tour** in Get to Know Me, My Account and the
+first visit guide on Welcome opens it again anytime. Sample and example accounts are marked as having seen it, so the preview
+never opens on it.
+
+## The private line (The Concierge Year and coaching)
+
+Women in The Concierge Year, and anyone Leah coaches one on one, see **My line to Leah** in the menu (Concierge women also
+see **Write to Leah** on Welcome). It opens a private thread that only she and Leah can read. Leah has **Private lines** in her menu, with a count of unread notes (also shown on
 Leah's Desk), and answers each woman there. Each side gets one email per burst of notes, never one per message, and the
 email never includes what was written.
 
@@ -185,7 +227,8 @@ The short path, in order. Each step is explained further down.
    her name at the bottom of the menu, "Change my password") to choose her password. From then on she signs in at
    `/lounge/login`. Once email works, "Forgot your password" on the sign in page does the same.
 6. **A course:** Courses, Start a new course, add lessons (a video link or upload, words, files), choose Who gets it, Publish.
-7. **Invitations:** People and invitations, paste the list, choose Courses only or The Owners' Lounge and the courses, Add them.
+7. **Invitations:** People and invitations, paste the list (rows straight from the member list sheet work), choose The
+   Owners' Lounge or Courses, coaching or a group, Add them.
    Without email yet, use **Copy join link** next to each name and send it yourself.
 8. Once email works, delete `PREVIEW_PASS`.
 
@@ -203,6 +246,7 @@ YouTube as unlisted, pasted as a link. On Supabase Pro the limit can be raised (
    | --- | --- |
    | `ADMIN_EMAIL` | Leah's sign in email first, then anyone else who should see everything, separated by commas. A name can go before an address in angle brackets: `leah@example.com, Logan Newman <logan@example.org>` |
    | `PREVIEW_PASS` | a long password, 24 characters or more, from any password generator. It lets the people in `ADMIN_EMAIL` sign in before email is set up |
+   | `TEAM_EMAIL` | optional: the people who help Leah, same format. They see the Desk but not the private lines or notes shared with Leah (see Leah's team) |
 
    Real email addresses go only here in Vercel, never in this repository: it is public.
 3. **Redeploy.** In **Deployments**, open the menu on the newest one and choose **Redeploy**. The deploy builds the tables, loads
@@ -224,9 +268,9 @@ there). To load them all at once from a computer instead:
 The app talks to the database only from the server, over an encrypted connection. Row level security is not used, so the
 browser must never get a Supabase key; none is sent.
 
-**Admins see everything,** including the Concierge Year's private lines, which the privacy page promises only Leah reads.
-Before real women join, decide who stays in `ADMIN_EMAIL`. Taking someone out of the list later does not demote them by itself:
-change their role in the database, or ask for a "remove from the team" button.
+**Everyone in `ADMIN_EMAIL` sees everything,** including the private lines, which the privacy page promises only Leah reads.
+Before real women join, move anyone who helps but isn't Leah from `ADMIN_EMAIL` to `TEAM_EMAIL` and redeploy: the deploy
+turns them into team. To take someone off entirely, use **Take off the team** in People and invitations.
 
 ### 2. Before inviting the women
 
@@ -319,6 +363,10 @@ moment to fix the assessment's results email that failed to send earlier (that c
 - Leah's view of a woman's year leaves out every note she has not shared, and counts posts without her name only where
   `LEAH_SEES_ANONYMOUS_NAMES` is on. The browser tests check a kept note never reaches Leah's page.
 - Hold in My Heart never appears in email beyond "New post in Hold in My Heart".
+- Leah's team (`TEAM_EMAIL`) never gets a private line, a shared note or an anonymous name: the server checks `isLeah` before
+  each, and the browser tests check the team's Desk.
+- Group posts are in their own tables and every group page checks she is in the group; the browser tests check a woman
+  outside a group gets "not found" and that nothing from it reaches the Table or Welcome.
 - Photo uploads are resized to 2000px, turned upright, and stripped of location and camera details. 10 MB limit.
 
 ## House copy rules

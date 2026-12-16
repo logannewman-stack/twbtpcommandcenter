@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resendInvitation } from "@/app/actions/desk";
+import { createGroup, setCoachingAndGroups, updateGroup } from "@/app/actions/groups";
 import { addTeammate, pauseTeammate, updateClient, welcomeToLounge } from "@/app/actions/people";
 import { isLeah, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { allGroups, groupIdsByPerson } from "@/lib/data/groups";
 import { env } from "@/lib/env";
 import { LEVELS, levelLabel } from "@/lib/program";
 import { formatMonthDay, now, timeAgo } from "@/lib/time";
@@ -24,12 +26,14 @@ type Person = {
   invited_at: Date | null;
   last_seen_at: Date | null;
   has_password: boolean;
+  coaching: boolean;
   courses: string[] | null;
 };
 
 const VIEWS = [
   { key: "", label: "Everyone" },
-  { key: "clients", label: "Course clients" },
+  { key: "clients", label: "Outside the Lounge" },
+  { key: "coaching", label: "Coaching" },
   { key: "lounge", label: "Owners’ Lounge" },
   { key: "waiting", label: "Not in yet" },
 ] as const;
@@ -40,7 +44,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const tz = me.time_zone;
   const courses = await sql<{ id: string; title: string; status: string }[]>`select id, title, status from courses order by sort, created_at`;
   const all = await sql<Person[]>`
-    select m.id, m.first_name, m.last_name, m.email, m.role, m.level, m.status, m.invited_at, m.last_seen_at,
+    select m.id, m.first_name, m.last_name, m.email, m.role, m.level, m.status, m.invited_at, m.last_seen_at, m.coaching,
       exists (select 1 from member_passwords p where p.member_id = m.id) as has_password,
       (select array_agg(c.title order by c.sort, c.created_at) from courses c
         where exists (select 1 from course_grants g where g.course_id = c.id and g.member_id = m.id)
@@ -51,11 +55,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const joined = (p: Person) => p.has_password || (env.demo && p.status === "active");
   const view = VIEWS.some((v) => v.key === show) ? show : "";
   const shown = all.filter((p) =>
-    view === "clients" ? p.role === "client" : view === "lounge" ? p.role === "member" : view === "waiting" ? !joined(p) && p.status !== "paused" : true,
+    view === "clients" ? p.role === "client" : view === "coaching" ? p.coaching : view === "lounge" ? p.role === "member" : view === "waiting" ? !joined(p) && p.status !== "paused" : true,
   );
   const counts = {
     "": all.length,
     clients: all.filter((p) => p.role === "client").length,
+    coaching: all.filter((p) => p.coaching).length,
     lounge: all.filter((p) => p.role === "member").length,
     waiting: all.filter((p) => !joined(p) && p.status !== "paused").length,
   } as Record<string, number>;
@@ -67,6 +72,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     from members m where m.role = 'admin'
     order by m.team, m.status = 'paused', m.created_at`;
   const preselect = courses.some((c) => c.id === course) ? [course] : [];
+  const groups = await allGroups({ archived: true });
+  const openGroups = groups.filter((g) => !g.archived);
+  const groupsOf = await groupIdsByPerson();
+  const groupName = new Map(groups.map((g) => [g.id, g.name]));
 
   return (
     <div className="stack">
@@ -79,7 +88,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         </p>
         <h1 className="page-title">Who&apos;s coming in.</h1>
         <p className="page-lede">
-          Invite course clients and Owners&rsquo; Lounge women. Each invitation carries their username (their email) and a private link to
+          Invite Owners&rsquo; Lounge women, course clients, and the people you coach one on one or in a group. Each invitation carries their username (their email) and a private link to
           choose a password. After that they sign in with both, anytime.
         </p>
       </header>
@@ -95,7 +104,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <p className="label" id="invite">
           Invite people
         </p>
-        <InviteForm courses={courses} preselect={preselect} levels={LEVELS.map((l) => ({ key: l.key, label: l.label }))} />
+        <InviteForm
+          courses={courses}
+          preselect={preselect}
+          levels={LEVELS.map((l) => ({ key: l.key, label: l.label }))}
+          groups={openGroups.map((g) => ({ id: g.id, name: g.name }))}
+        />
       </section>
 
       <section className="stack-sm" aria-labelledby="everyone">
@@ -114,7 +128,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
         {shown.length === 0 ? (
           <p className="card card--plain" style={{ margin: 0 }}>
-            {view === "waiting" ? "Everyone you've invited has come in." : "Nobody here yet. Invite your first people above."}
+            {view === "waiting"
+              ? "Everyone you've invited has come in."
+              : view === "coaching"
+                ? "No one has coaching turned on yet. Open Coaching and groups under anyone's name to turn it on."
+                : "Nobody here yet. Invite your first people above."}
           </p>
         ) : (
           <ul className="people-list">
@@ -139,7 +157,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <span className="small">{p.email}</span>
                     </span>
                     <span className="row" style={{ gap: 6 }}>
-                      <span className={`tag ${p.role === "client" ? "tag--gold" : "tag--navy"}`}>{p.role === "client" ? "Course client" : levelLabel(p.level, true)}</span>
+                      <span className={`tag ${p.role === "client" ? "tag--gold" : "tag--navy"}`}>
+                        {p.role === "client" ? (p.coaching ? "Coaching client" : "Course client") : levelLabel(p.level, true)}
+                      </span>
+                      {p.role === "member" && p.coaching && <span className="tag tag--gold">Coaching</span>}
                       <span className={`tag ${isJoined && p.status !== "paused" ? "tag--live" : ""}`}>{state}</span>
                     </span>
                     <span className="small people-courses">
@@ -147,10 +168,19 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <>
                           <Icon name="course" /> {p.courses.join(", ")}
                         </>
-                      ) : p.role === "client" ? (
+                      ) : p.role === "client" && !p.coaching && !groupsOf.get(p.id)?.length ? (
                         "No courses yet"
                       ) : null}
                     </span>
+                    {(groupsOf.get(p.id)?.length ?? 0) > 0 && (
+                      <span className="small people-groups">
+                        {groupsOf.get(p.id)!.map((g) => (
+                          <Link key={g} href={`/groups/${g}`}>
+                            <Icon name="people" /> {groupName.get(g)}
+                          </Link>
+                        ))}
+                      </span>
+                    )}
                   </div>
                   <div className="people-actions">
                     {p.status !== "paused" && (
@@ -163,12 +193,44 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <CopyJoinLink memberId={p.id} name={p.first_name} />
                       </>
                     )}
+                    {leah && p.coaching && p.status !== "paused" && (
+                      <span className="small people-links">
+                        <Link href={`/private/${p.id}`}>Private line</Link>
+                      </span>
+                    )}
                     {p.role === "member" && (
                       <span className="small people-links">
                         <Link href={`/desk/women/${p.id}`}>Her year</Link> · <Link href="/desk#members">Edit on Leah&apos;s Desk</Link>
                       </span>
                     )}
                   </div>
+                  <details className="people-edit">
+                    <summary className="small">Coaching and groups</summary>
+                    <div style={{ paddingTop: 12 }}>
+                      <DeskForm action={setCoachingAndGroups} submit="Save">
+                        <input type="hidden" name="id" value={p.id} />
+                        <label className="check">
+                          <input type="checkbox" name="coaching" defaultChecked={p.coaching} />
+                          <span>One on one coaching: {p.first_name} has a private line with you</span>
+                        </label>
+                        {openGroups.length > 0 ? (
+                          <fieldset className="tone-choice">
+                            <legend className="field-label">Groups</legend>
+                            {openGroups.map((g) => (
+                              <label key={g.id} className="check" style={{ padding: "4px 0" }}>
+                                <input type="checkbox" name="group_ids" value={g.id} defaultChecked={groupsOf.get(p.id)?.includes(g.id)} />
+                                <span>{g.name}</span>
+                              </label>
+                            ))}
+                          </fieldset>
+                        ) : (
+                          <p className="small" style={{ margin: 0 }}>
+                            No groups yet. Start one under Groups below.
+                          </p>
+                        )}
+                      </DeskForm>
+                    </div>
+                  </details>
                   {p.role === "client" && (
                     <details className="people-edit">
                       <summary className="small">Edit, pause, or move into the Lounge</summary>
@@ -218,6 +280,76 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             })}
           </ul>
         )}
+      </section>
+
+      <section className="card stack-sm" aria-labelledby="groups-title" id="groups">
+        <p className="label" id="groups-title">
+          Your groups
+        </p>
+        <p className="small" style={{ margin: 0 }}>
+          A small circle you run, like a mastermind or a cohort, with its own table. Only the people in a group, you and your team can read
+          it. Put people in a group as you invite them, or from Coaching and groups under their name.
+        </p>
+        {groups.length > 0 ? (
+          <ul className="group-list">
+            {groups.map((g) => (
+              <li key={g.id} className="group-row">
+                <span className="people-who">
+                  <strong>{g.name}</strong>
+                  <span className="small">
+                    {g.people === 1 ? "1 person" : `${g.people} people`}
+                    {g.archived ? " · closed" : ""}
+                  </span>
+                </span>
+                <span className="people-actions">
+                  <Link href={`/groups/${g.id}`} className="btn btn--small">
+                    Open its table
+                  </Link>
+                </span>
+                <details className="people-edit" style={{ flexBasis: "100%" }}>
+                  <summary className="small">Rename or close {g.name}</summary>
+                  <div style={{ paddingTop: 12 }}>
+                    <DeskForm action={updateGroup} submit="Save">
+                      <input type="hidden" name="id" value={g.id} />
+                      <label className="field">
+                        <span>Name</span>
+                        <input type="text" name="name" defaultValue={g.name} required maxLength={80} />
+                      </label>
+                      <label className="field">
+                        <span>A line about it (optional)</span>
+                        <textarea name="about" rows={2} maxLength={400} defaultValue={g.about} />
+                      </label>
+                      <label className="check">
+                        <input type="checkbox" name="archived" defaultChecked={g.archived} />
+                        <span>Closed: its people no longer see it</span>
+                      </label>
+                    </DeskForm>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small" style={{ margin: 0 }}>
+            No groups yet.
+          </p>
+        )}
+        <details className="people-edit">
+          <summary className="small">Start a group</summary>
+          <div style={{ paddingTop: 12 }}>
+            <DeskForm action={createGroup} submit="Start the group" clearOnSave>
+              <label className="field">
+                <span>Name</span>
+                <input type="text" name="name" required maxLength={80} placeholder="Spring Mastermind" />
+              </label>
+              <label className="field">
+                <span>A line about it (optional)</span>
+                <small>Shown at the top of the group&apos;s table.</small>
+                <textarea name="about" rows={2} maxLength={400} />
+              </label>
+            </DeskForm>
+          </div>
+        </details>
       </section>
 
       <section className="card stack-sm" aria-labelledby="team">

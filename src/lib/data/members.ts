@@ -3,7 +3,7 @@ import { sql } from "../db";
 import { env, loungeUrl } from "../env";
 import { createLoginLink } from "../auth";
 import { sendEmail } from "../email/send";
-import { courseInvitationEmail, invitationEmail, teamInvitationEmail } from "../email/templates";
+import { coachingInvitationEmail, courseInvitationEmail, invitationEmail, teamInvitationEmail } from "../email/templates";
 import { courseTitlesFor } from "./courses";
 import type { Member } from "../types";
 
@@ -66,6 +66,12 @@ export async function invitationFor(member: Member): Promise<{ link: string; mai
   }
   if (member.role === "client") {
     const courses = await courseTitlesFor(member);
+    const groups = (await sql<{ name: string }[]>`
+      select g.name from coaching_group_members gm join coaching_groups g on g.id = gm.group_id
+      where gm.member_id = ${member.id} and not g.archived order by g.created_at`).map((g) => g.name);
+    if (!courses.length && (member.coaching || groups.length)) {
+      return { link, kind: "course_invitation", mail: coachingInvitationEmail({ firstName: member.first_name, email: member.email, link, coaching: member.coaching, groups }) };
+    }
     return { link, kind: "course_invitation", mail: courseInvitationEmail({ firstName: member.first_name, email: member.email, link, courses }) };
   }
   const needsAssessment = member.role === "member" && !(await hasAssessment(member.id));

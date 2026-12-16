@@ -44,12 +44,19 @@ const ADMIN_NAV: NavItem[] = [
 export function SideNav({ isAdmin, extra, client = false }: { isAdmin: boolean; extra?: NavItem[]; client?: boolean }) {
   const pathname = usePathname();
   if (client) {
+    // Her courses, then her line to Leah and her groups if she has them, then her account.
+    const items = [CLIENT_NAV[0], ...(extra ?? []), CLIENT_NAV[1]];
     return (
       <nav aria-label="Rooms" className="side-nav">
-        {CLIENT_NAV.map((n) => (
+        {items.map((n) => (
           <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
             <Icon name={n.icon} />
             {n.label}
+            {n.count ? (
+              <span className="count" aria-label={`${n.count} new`}>
+                {n.count}
+              </span>
+            ) : null}
           </Link>
         ))}
       </nav>
@@ -131,12 +138,14 @@ export function BottomBar({ isAdmin, extra, client = false }: { isAdmin: boolean
     { href: "/table", label: "Table", icon: "table" },
   ];
   if (client) {
+    const items = [CLIENT_NAV[0], ...(extra ?? []).slice(0, 3), CLIENT_NAV[1]];
+    const short = (label: string) => (label === "My line to Leah" ? "Leah" : label.replace(/^My /, ""));
     return (
-      <nav className="bottom-bar bottom-bar--two" aria-label="Rooms">
-        {CLIENT_NAV.map((i) => (
+      <nav className="bottom-bar" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }} aria-label="Rooms">
+        {items.map((i) => (
           <Link key={i.href} href={i.href} aria-current={isActive(pathname, i.href) ? "page" : undefined}>
             <Icon name={i.icon} />
-            {i.label.replace(/^My /, "")}
+            <span className="bottom-label">{short(i.label)}</span>
           </Link>
         ))}
       </nav>

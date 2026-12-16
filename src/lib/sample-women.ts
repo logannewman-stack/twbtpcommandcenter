@@ -63,6 +63,8 @@ export async function removeSampleWomen(sql: Sql): Promise<number> {
     await tx`delete from reactions where target_type = 'wall' and target_id not in (select id from wall_items)`;
     await tx`update library_items set file_path = null where file_path like ${SAMPLE_PREFIX + "%"}`;
     await tx`delete from courses where slug like ${SAMPLE_COURSE_PREFIX + "%"}`;
+    await tx`delete from coaching_groups g where g.name = ${SAMPLE_GROUP}
+             and not exists (select 1 from coaching_group_members gm where gm.group_id = g.id)`;
     await tx`update months set leah_note = null where leah_note = ${SAMPLE_FEB_NOTE}`;
     await tx`update months set replay_link = null where replay_link = ${SAMPLE_REPLAY}`;
     await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION}`;
@@ -314,6 +316,7 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
   }
 
   await fillSampleCourses(sql, ids, opts);
+  await fillSampleCoaching(sql, ids);
   // Sample women, and Kelly, have already seen the walkthrough; real women are never touched here.
   await sql`update members set tour_seen_at = coalesce(tour_seen_at, now())
             where lower(email) like ${"%@" + SAMPLE_DOMAIN} or lower(email) = ${SAMPLE_CLIENT_EMAIL.toLowerCase()}`;
@@ -413,4 +416,44 @@ async function fillSampleCourses(sql: Sql, ids: Record<string, string>, opts: { 
   for (const [i, title] of SAMPLE_DRAFT.lessons.entries()) {
     await sql`insert into course_lessons (course_id, title, sort) values (${draft.id}, ${title}, ${(i + 1) * 10})`;
   }
+}
+
+export const SAMPLE_GROUP = "Spring Mastermind";
+
+/**
+ * Kelly is coached one on one (so she has a private line with Leah), and a sample group mixes her
+ * with three Lounge women, with a few posts on its table.
+ */
+async function fillSampleCoaching(sql: Sql, ids: Record<string, string>): Promise<void> {
+  const [kelly] = await sql<{ id: string }[]>`update members set coaching = true where lower(email) = ${SAMPLE_CLIENT_EMAIL} returning id`;
+  if (!kelly) return;
+  const at = (hoursAgo: number) => new Date(clock() - hoursAgo * 3_600_000);
+  const [line] = await sql<{ n: number }[]>`select count(*)::int as n from private_messages where member_id = ${kelly.id}`;
+  if (!line.n) {
+    await sql`insert into private_messages (member_id, from_leah, body, created_at, read_at) values
+      (${kelly.id}, false, ${"Quick note before Thursday: I said no to the Saturday hours. I felt guilty for about an hour and then I felt free."}, ${at(30)}, ${at(28)}),
+      (${kelly.id}, true, ${"Kelly, that is exactly the boundary we talked about. Notice the freedom, and let's talk Thursday about what you'll do with the time."}, ${at(27)}, null)`;
+  }
+
+  const [have] = await sql<{ n: number }[]>`select count(*)::int as n from coaching_groups where name = ${SAMPLE_GROUP}`;
+  if (have.n) return;
+  const [group] = await sql<{ id: string }[]>`
+    insert into coaching_groups (name, about) values (${SAMPLE_GROUP}, ${"Six owners, twelve weeks, one honest table. We meet with Leah every other Tuesday."})
+    returning id`;
+  const who: Record<string, string> = { Kelly: kelly.id, Jenna: ids.Jenna, Tasha: ids.Tasha, Dana: ids.Dana };
+  for (const id of Object.values(who)) {
+    if (id) await sql`insert into coaching_group_members (group_id, member_id, added_at, seen_at) values (${group.id}, ${id}, ${at(24 * 20)}, ${at(12)}) on conflict do nothing`;
+  }
+  const post = async (author: string, hoursAgo: number, body: string) => {
+    const [row] = await sql<{ id: string }[]>`
+      insert into group_posts (group_id, member_id, body, created_at) values (${group.id}, ${who[author]}, ${body}, ${at(hoursAgo)}) returning id`;
+    return row.id;
+  };
+  const reply = (postId: string, author: string, hoursAgo: number, body: string) =>
+    sql`insert into group_replies (post_id, member_id, body, created_at) values (${postId}, ${who[author]}, ${body}, ${at(hoursAgo)})`;
+  const hire = await post("Tasha", 30, "I'm finally interviewing associates next week. What's the one question you wish you'd asked before your last hire?");
+  await reply(hire, "Dana", 26, "Ask them to tell you about a time they disagreed with a doctor and what they did next. You learn a lot from how they answer.");
+  await reply(hire, "Kelly", 20, "Saving this. I'm a year behind you on the same road.");
+  const win = await post("Kelly", 8, "Small win: I left at five, three days this week, and nothing fell apart. Thank you for the push last time we met.");
+  await reply(win, "Jenna", 5, "That's huge, Kelly. Protect it.");
 }

@@ -12,6 +12,8 @@ export type Member = {
   role: "member" | "admin" | "client";
   /** An admin on Leah's team: sees Leah's Desk, not what the women address to Leah herself. */
   team: boolean;
+  /** Coached one on one by Leah: a private line with her, whatever else she joined. */
+  coaching: boolean;
   time_zone: string;
   joined_at: Date;
   last_seen_at: Date | null;
@@ -53,6 +55,15 @@ export type AssessmentRow = {
   leadership: number;
   relationship: number;
 };
+
+/**
+ * Who has a private line with Leah: The Concierge Year, and anyone she coaches one on one.
+ * Leah and her team never have a line of their own; paused people don't either.
+ */
+export function hasPrivateLine(m: Pick<Member, "role" | "level" | "coaching" | "status">): boolean {
+  if (m.role === "admin" || m.status === "paused") return false;
+  return m.coaching || (m.role === "member" && m.level === "concierge");
+}
 
 export function fullName(m: Pick<Member, "first_name" | "last_name">): string {
   return [m.first_name, m.last_name].filter(Boolean).join(" ");
