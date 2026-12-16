@@ -16,7 +16,8 @@ export const DOWNLOAD_ONLY_AT = new Date(YEAR_WRAPS_AT.getTime() + READ_ONLY_DAY
 export type Phase = "open" | "read_only" | "download_only";
 
 export function phaseFor(m: { role: string; status: string }, at: Date): Phase {
-  if (m.role === "admin") return "open";
+  // Leah, and course clients, whose courses aren't tied to the Lounge's year.
+  if (m.role === "admin" || m.role === "client") return "open";
   if (at.getTime() >= DOWNLOAD_ONLY_AT.getTime()) return "download_only";
   if (m.status === "alumna" || at.getTime() >= YEAR_WRAPS_AT.getTime()) return "read_only";
   return "open";

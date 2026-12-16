@@ -13,6 +13,7 @@ export const PERSONAS: Persona[] = [
   { key: "jenna", name: "Jenna", email: "jenna.morales@example.com", what: "The Leadership Legacy" },
   { key: "maria", name: "Maria", email: "maria.santos@example.com", what: "The Becoming Year" },
   { key: "priya", name: "Priya", email: "priya.shah@example.com", what: "The Concierge Year" },
+  { key: "kelly", name: "Kelly", email: "kelly.hart@example.com", what: "A course client, not in the Lounge" },
   { key: "leah", name: "Leah", email: PREVIEW_ADMIN_EMAIL, what: "Leah's view, with Leah's Desk" },
 ];
 

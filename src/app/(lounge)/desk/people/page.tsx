@@ -1,0 +1,218 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { resendInvitation } from "@/app/actions/desk";
+import { updateClient, welcomeToLounge } from "@/app/actions/people";
+import { requireAdmin } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { env } from "@/lib/env";
+import { LEVELS, levelLabel } from "@/lib/program";
+import { formatMonthDay, now, timeAgo } from "@/lib/time";
+import { Icon } from "@/components/Icons";
+import { DeskButton, DeskForm } from "../DeskForm";
+import { CopyJoinLink, InviteForm } from "./PeopleForms";
+
+export const metadata: Metadata = { title: "People and invitations" };
+
+type Person = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  role: "member" | "client";
+  level: string;
+  status: "invited" | "active" | "paused" | "alumna";
+  invited_at: Date | null;
+  last_seen_at: Date | null;
+  has_password: boolean;
+  courses: string[] | null;
+};
+
+const VIEWS = [
+  { key: "", label: "Everyone" },
+  { key: "clients", label: "Course clients" },
+  { key: "lounge", label: "Owners’ Lounge" },
+  { key: "waiting", label: "Not in yet" },
+] as const;
+
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ show?: string; course?: string }> }) {
+  const me = await requireAdmin();
+  const { show = "", course = "" } = await searchParams;
+  const tz = me.time_zone;
+  const courses = await sql<{ id: string; title: string; status: string }[]>`select id, title, status from courses order by sort, created_at`;
+  const all = await sql<Person[]>`
+    select m.id, m.first_name, m.last_name, m.email, m.role, m.level, m.status, m.invited_at, m.last_seen_at,
+      exists (select 1 from member_passwords p where p.member_id = m.id) as has_password,
+      (select array_agg(c.title order by c.sort, c.created_at) from courses c
+        where exists (select 1 from course_grants g where g.course_id = c.id and g.member_id = m.id)
+           or (m.role = 'member' and m.level = any(c.levels))) as courses
+    from members m
+    where m.role <> 'admin'
+    order by m.created_at desc, m.first_name`;
+  const joined = (p: Person) => p.has_password || (env.demo && p.status === "active");
+  const view = VIEWS.some((v) => v.key === show) ? show : "";
+  const shown = all.filter((p) =>
+    view === "clients" ? p.role === "client" : view === "lounge" ? p.role === "member" : view === "waiting" ? !joined(p) && p.status !== "paused" : true,
+  );
+  const counts = {
+    "": all.length,
+    clients: all.filter((p) => p.role === "client").length,
+    lounge: all.filter((p) => p.role === "member").length,
+    waiting: all.filter((p) => !joined(p) && p.status !== "paused").length,
+  } as Record<string, number>;
+  const emailReady = env.canSendEmail;
+  const preselect = courses.some((c) => c.id === course) ? [course] : [];
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <Link href="/desk" className="back-link">
+          <Icon name="arrow" className="flip" /> Leah&apos;s Desk
+        </Link>
+        <p className="label" style={{ marginTop: 6 }}>
+          People and invitations
+        </p>
+        <h1 className="page-title">Who&apos;s coming in.</h1>
+        <p className="page-lede">
+          Invite course clients and Owners&rsquo; Lounge women. Each invitation carries their username (their email) and a private link to
+          choose a password. After that they sign in with both, anytime.
+        </p>
+      </header>
+
+      {!emailReady && (
+        <p className="notice" role="status">
+          Email isn&apos;t connected yet, so invitations can&apos;t go out on their own. Use <strong>Copy join link</strong> next to anyone below
+          and send it yourself, by text or from your own email.
+        </p>
+      )}
+
+      <section className="card stack-sm" aria-labelledby="invite">
+        <p className="label" id="invite">
+          Invite people
+        </p>
+        <InviteForm courses={courses} preselect={preselect} levels={LEVELS.map((l) => ({ key: l.key, label: l.label }))} />
+      </section>
+
+      <section className="stack-sm" aria-labelledby="everyone">
+        <div className="row-between">
+          <h2 className="section-title" id="everyone">
+            Everyone
+          </h2>
+          <nav className="pills" aria-label="Show">
+            {VIEWS.map((v) => (
+              <Link key={v.key} className="pill" href={v.key ? `/desk/people?show=${v.key}` : "/desk/people"} aria-current={view === v.key ? "page" : undefined}>
+                {v.label} <span className="n">{counts[v.key]}</span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        {shown.length === 0 ? (
+          <p className="card card--plain" style={{ margin: 0 }}>
+            {view === "waiting" ? "Everyone you've invited has come in." : "Nobody here yet. Invite your first people above."}
+          </p>
+        ) : (
+          <ul className="people-list">
+            {shown.map((p) => {
+              const name = `${p.first_name} ${p.last_name}`.trim();
+              const isJoined = joined(p);
+              const state =
+                p.status === "paused"
+                  ? "Paused"
+                  : isJoined
+                    ? p.last_seen_at
+                      ? `Joined · seen ${timeAgo(p.last_seen_at, now(), tz)}`
+                      : "Joined"
+                    : p.invited_at
+                      ? `Invited ${formatMonthDay(p.invited_at, tz)} · hasn't come in yet`
+                      : "Not invited yet";
+              return (
+                <li key={p.id} className="card people-row">
+                  <div className="people-main">
+                    <span className="people-who">
+                      <strong>{name}</strong>
+                      <span className="small">{p.email}</span>
+                    </span>
+                    <span className="row" style={{ gap: 6 }}>
+                      <span className={`tag ${p.role === "client" ? "tag--gold" : "tag--navy"}`}>{p.role === "client" ? "Course client" : levelLabel(p.level, true)}</span>
+                      <span className={`tag ${isJoined && p.status !== "paused" ? "tag--live" : ""}`}>{state}</span>
+                    </span>
+                    <span className="small people-courses">
+                      {p.courses?.length ? (
+                        <>
+                          <Icon name="course" /> {p.courses.join(", ")}
+                        </>
+                      ) : p.role === "client" ? (
+                        "No courses yet"
+                      ) : null}
+                    </span>
+                  </div>
+                  <div className="people-actions">
+                    {p.status !== "paused" && (
+                      <>
+                        <DeskButton
+                          run={resendInvitation.bind(null, p.id)}
+                          label={isJoined ? "Email a new password link" : p.invited_at ? "Resend invitation" : "Send invitation"}
+                          className="btn btn--small"
+                        />
+                        <CopyJoinLink memberId={p.id} name={p.first_name} />
+                      </>
+                    )}
+                    {p.role === "member" && (
+                      <span className="small people-links">
+                        <Link href={`/desk/women/${p.id}`}>Her year</Link> · <Link href="/desk#members">Edit on Leah&apos;s Desk</Link>
+                      </span>
+                    )}
+                  </div>
+                  {p.role === "client" && (
+                    <details className="people-edit">
+                      <summary className="small">Edit, pause, or move into the Lounge</summary>
+                      <div className="grid grid-2" style={{ paddingTop: 12 }}>
+                        <DeskForm action={updateClient} submit="Save">
+                          <input type="hidden" name="id" value={p.id} />
+                          <div className="grid grid-2">
+                            <label className="field">
+                              <span>First name</span>
+                              <input type="text" name="first_name" defaultValue={p.first_name} required maxLength={60} />
+                            </label>
+                            <label className="field">
+                              <span>Last name</span>
+                              <input type="text" name="last_name" defaultValue={p.last_name} maxLength={60} />
+                            </label>
+                          </div>
+                          <label className="field">
+                            <span>Email (their username)</span>
+                            <input type="email" name="email" defaultValue={p.email} required />
+                          </label>
+                          <label className="check">
+                            <input type="checkbox" name="paused" defaultChecked={p.status === "paused"} />
+                            <span>Paused: they can&apos;t sign in</span>
+                          </label>
+                        </DeskForm>
+                        <DeskForm action={welcomeToLounge} submit="Move into the Lounge" confirmText={`Move ${p.first_name} into the Owners' Lounge?`}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <p className="small" style={{ margin: 0 }}>
+                            Enrolled in the year? Move {p.first_name} into the Owners&rsquo; Lounge. Their courses and progress stay.
+                          </p>
+                          <label className="field">
+                            <span>Level</span>
+                            <select name="level" defaultValue="becoming">
+                              {LEVELS.map((l) => (
+                                <option key={l.key} value={l.key}>
+                                  {l.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </DeskForm>
+                      </div>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

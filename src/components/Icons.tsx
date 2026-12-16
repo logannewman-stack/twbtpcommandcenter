@@ -29,7 +29,13 @@ export type IconName =
   | "play"
   | "plus"
   | "year"
-  | "progress";
+  | "progress"
+  | "course"
+  | "upload"
+  | "eye"
+  | "chevron"
+  | "file"
+  | "people";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   home: <path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z" />,
@@ -113,6 +119,27 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />,
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  chevron: <path d="m6 9 6 6 6-6" />,
+  file: (
+    <>
+      <path d="M6.5 3.5h7l4.5 4.5v12.5h-11.5z" />
+      <path d="M13.5 3.5V8H18M9.5 12.5h5M9.5 16h5" />
+    </>
+  ),
+  people: (
+    <>
+      <circle cx="9" cy="8.5" r="3.2" />
+      <path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5" />
+      <circle cx="16.8" cy="9.5" r="2.5" />
+      <path d="M15.6 14.6c2.4-.3 4.4 1.2 4.9 4.4" />
+    </>
+  ),
   open: <path d="M14 4.5h5.5V10M19.5 4.5 11 13M10 6H5.5A1.5 1.5 0 0 0 4 7.5v11A1.5 1.5 0 0 0 5.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" />,
   spark: <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5zM18.5 15.5c.3 1.7.8 2.2 2.5 2.5-1.7.3-2.2.8-2.5 2.5-.3-1.7-.8-2.2-2.5-2.5 1.7-.3 2.2-.8 2.5-2.5z" />,
   moon: <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />,
@@ -146,6 +173,19 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M3.5 17.5a8.5 8.5 0 0 1 17 0" />
       <path d="M3 20.5h18" />
       <circle cx="15.6" cy="10.6" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  course: (
+    <>
+      <rect x="3.5" y="5" width="17" height="12" rx="2.5" />
+      <path d="m10.5 8.6 4 2.4-4 2.4z" />
+      <path d="M8 20.5h8" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />
+      <path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15" />
     </>
   ),
   progress: (

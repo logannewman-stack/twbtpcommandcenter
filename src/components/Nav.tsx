@@ -25,8 +25,36 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SideNav({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: string; label: string; icon: IconName; count?: number }[] }) {
+type NavItem = { href: string; label: string; icon: IconName; count?: number };
+
+/** What a course client sees: her courses and her account, nothing of the Lounge. */
+const CLIENT_NAV: NavItem[] = [
+  { href: "/courses", label: "My Courses", icon: "course" },
+  { href: "/account", label: "My Account", icon: "me" },
+];
+
+/** Leah's own rooms, below the divider. */
+const ADMIN_NAV: NavItem[] = [
+  { href: "/desk/women", label: "Everyone's year", icon: "progress" },
+  { href: "/desk/courses", label: "Courses", icon: "course" },
+  { href: "/desk/people", label: "People and invitations", icon: "people" },
+  { href: "/desk", label: "Leah's Desk", icon: "desk" },
+];
+
+export function SideNav({ isAdmin, extra, client = false }: { isAdmin: boolean; extra?: NavItem[]; client?: boolean }) {
   const pathname = usePathname();
+  if (client) {
+    return (
+      <nav aria-label="Rooms" className="side-nav">
+        {CLIENT_NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
+            <Icon name={n.icon} />
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
   return (
     <nav aria-label="Rooms" className="side-nav">
       {NAV.filter((n) => !(isAdmin && n.href === YEAR_HREF)).map((n) => (
@@ -47,26 +75,21 @@ export function SideNav({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: 
           ) : null}
         </Link>
       ))}
-      {isAdmin && (
-        <>
-          <Link href="/desk/women" aria-current={isActive(pathname, "/desk/women") ? "page" : undefined}>
-            <Icon name="progress" />
-            Everyone&apos;s year
+      {isAdmin &&
+        ADMIN_NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}>
+            <Icon name={n.icon} />
+            {n.label}
           </Link>
-          <Link href="/desk" aria-current={isActive(pathname, "/desk") ? "page" : undefined}>
-            <Icon name="desk" />
-            Leah&apos;s Desk
-          </Link>
-        </>
-      )}
+        ))}
     </nav>
   );
 }
 
-export function MeLink({ children }: { children: React.ReactNode }) {
+export function MeLink({ children, href = "/me" }: { children: React.ReactNode; href?: string }) {
   const pathname = usePathname();
   return (
-    <Link href="/me" className="side-me" aria-current={isActive(pathname, "/me") ? "page" : undefined}>
+    <Link href={href} className="side-me" aria-current={isActive(pathname, href) ? "page" : undefined}>
       {children}
     </Link>
   );
@@ -79,7 +102,7 @@ const MORE: { href: string; label: string; icon: IconName }[] = [
   { href: "/me", label: "Get to Know Me", icon: "me" },
 ];
 
-export function BottomBar({ isAdmin, extra }: { isAdmin: boolean; extra?: { href: string; label: string; icon: IconName; count?: number }[] }) {
+export function BottomBar({ isAdmin, extra, client = false }: { isAdmin: boolean; extra?: NavItem[]; client?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -87,12 +110,7 @@ export function BottomBar({ isAdmin, extra }: { isAdmin: boolean; extra?: { href
     ...(isAdmin ? [] : [{ href: YEAR_HREF, label: "My Year", icon: "year" as const }]),
     ...MORE,
     ...(extra ?? []),
-    ...(isAdmin
-      ? [
-          { href: "/desk/women", label: "Everyone's year", icon: "progress" as const },
-          { href: "/desk", label: "Leah's Desk", icon: "desk" as const },
-        ]
-      : []),
+    ...(isAdmin ? ADMIN_NAV : []),
   ];
   const moreActive = more.some((m) => isActive(pathname, m.href));
   const moreCount = (extra ?? []).reduce((n, e) => n + (e.count ?? 0), 0);
@@ -112,6 +130,18 @@ export function BottomBar({ isAdmin, extra }: { isAdmin: boolean; extra?: { href
     { href: "/blueprint", label: "Blueprint", icon: "blueprint" },
     { href: "/table", label: "Table", icon: "table" },
   ];
+  if (client) {
+    return (
+      <nav className="bottom-bar bottom-bar--two" aria-label="Rooms">
+        {CLIENT_NAV.map((i) => (
+          <Link key={i.href} href={i.href} aria-current={isActive(pathname, i.href) ? "page" : undefined}>
+            <Icon name={i.icon} />
+            {i.label.replace(/^My /, "")}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
   return (
     <>
       {open && (

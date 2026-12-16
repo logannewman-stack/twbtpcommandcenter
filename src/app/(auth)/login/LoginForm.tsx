@@ -1,51 +1,48 @@
 "use client";
 
-import { useActionState } from "react";
-import { requestSignInLink, type LoginState } from "@/app/actions/auth";
+import Link from "next/link";
+import { useActionState, useTransition } from "react";
+import { signInWithPassword, type PasswordState } from "@/app/actions/auth";
 import { Icon } from "@/components/Icons";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState<LoginState, FormData>(requestSignInLink, {});
-  if (state.sent) {
-    return (
-      <div className="stack-sm auth-sent" role="status">
-        <span className="auth-icon" aria-hidden="true">
-          <Icon name="mail" />
-        </span>
-        <h2 className="card-title">Check your email.</h2>
-        <p style={{ margin: 0 }}>If that address is on our list, a sign in link is on its way. It works once, for the next 15 minutes.</p>
-        <p className="small" style={{ margin: 0 }}>
-          Nothing yet? Look in your promotions or spam folder, or{" "}
-          <a href="/lounge/login" className="link-quiet">
-            try again
-          </a>
-          .
-        </p>
-        {state.devLink && (
-          <p className="notice small">
-            Local preview only: <a href={state.devLink}>use this link</a>
-          </p>
-        )}
-      </div>
-    );
-  }
+  const [state, action, pending] = useActionState<PasswordState, FormData>(signInWithPassword, {});
+  const [, start] = useTransition();
   return (
-    <form action={action} className="stack-sm">
+    <form
+      className="stack-sm"
+      // Sent by hand rather than as a form action, so a wrong password doesn't wipe the username too.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = new FormData(form);
+        const pw = form.elements.namedItem("password") as HTMLInputElement | null;
+        if (pw) pw.value = "";
+        start(() => action(data));
+      }}
+    >
       <h2 className="card-title">Come on in.</h2>
-      <p style={{ margin: "0 0 8px" }}>No passwords to remember. Enter your email and we&apos;ll send a link that signs you in.</p>
+      <p style={{ margin: "0 0 8px" }}>Sign in with your username (your email) and your password.</p>
       <label className="field">
-        <span>Your email</span>
-        <input type="email" name="email" autoComplete="email" required inputMode="email" placeholder="you@yourpractice.com" />
+        <span>Username</span>
+        <input type="email" name="email" autoComplete="username" required inputMode="email" placeholder="you@yourpractice.com" />
       </label>
+      <PasswordInput label="Password" autoComplete="current-password" />
       {state.error && (
         <p className="notice" role="alert">
           {state.error}
         </p>
       )}
       <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={pending}>
-        {pending ? "Sending…" : "Email me a sign in link"}
+        {pending ? "Opening the door…" : "Sign in"}
         {!pending && <Icon name="arrow" className="arrow" />}
       </button>
+      <p className="small" style={{ margin: "6px 0 0", textAlign: "center" }}>
+        <Link href="/auth/forgot" className="link-quiet">
+          Forgot your password, or haven&apos;t chosen one yet?
+        </Link>
+      </p>
     </form>
   );
 }

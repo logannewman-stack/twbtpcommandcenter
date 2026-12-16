@@ -11,7 +11,10 @@ export type EmailKind =
   | "reply_alert"
   | "buddy_message"
   | "blueprint_ready"
-  | "private_message";
+  | "private_message"
+  | "password"
+  | "course_invitation"
+  | "course_ready";
 
 export type OutgoingEmail = {
   to: string;

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireMember, canWrite } from "@/lib/auth";
 import { bookClubCalendarLinks, mainCalendarLinks } from "@/lib/calendar-links";
@@ -129,6 +130,15 @@ export default async function MePage() {
             <div>
               <QuietWeek quietUntilText={quiet ? formatDayLong(quiet, me.time_zone) : null} />
             </div>
+          </div>
+          <div className="card stack-sm">
+            <p className="label">Username and password</p>
+            <p>
+              Your username is <strong>{me.email}</strong>. Change your password here whenever you like.
+            </p>
+            <Link className="btn" href="/account" style={{ alignSelf: "flex-start" }}>
+              Change my password
+            </Link>
           </div>
           <div className="card stack-sm">
             <p className="label">Your things</p>

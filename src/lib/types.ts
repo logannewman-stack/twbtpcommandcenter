@@ -8,7 +8,8 @@ export type Member = {
   level: "becoming" | "legacy" | "concierge";
   payment_plan: string;
   status: "invited" | "active" | "paused" | "alumna";
-  role: "member" | "admin";
+  /** "client": takes Leah's courses, not in the Owners' Lounge. */
+  role: "member" | "admin" | "client";
   time_zone: string;
   joined_at: Date;
   last_seen_at: Date | null;

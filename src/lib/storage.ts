@@ -126,10 +126,98 @@ export async function readLocalFile(key: string): Promise<Buffer> {
   return readFile(path.join(localRoot(), cleanKey(key)));
 }
 
+const TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  wav: "audio/wav",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  key: "application/vnd.apple.keynote",
+  pages: "application/vnd.apple.pages",
+  numbers: "application/vnd.apple.numbers",
+  txt: "text/plain; charset=utf-8",
+  csv: "text/csv; charset=utf-8",
+  zip: "application/zip",
+};
+
 export function contentTypeFor(key: string): string {
   const ext = key.split(".").pop()?.toLowerCase();
-  return (
-    { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }[ext ?? ""] ??
-    "application/octet-stream"
-  );
+  return TYPES[ext ?? ""] ?? "application/octet-stream";
+}
+
+/** The file endings a course can take, for the file pickers. */
+export const COURSE_FILE_TYPES = Object.keys(TYPES).filter((t) => t !== "jpeg" && t !== "m4v");
+
+// Direct uploads ----------------------------------------------------------------------------------
+//
+// Course videos and workbooks can be far bigger than a server request may carry (4.5 MB on Vercel),
+// so the browser sends them straight to storage. The server only hands out a one time address that
+// lets this one file go to this one place, for a few minutes.
+
+export type UploadTarget = { url: string; headers: Record<string, string> };
+
+const UPLOAD_MINUTES = 30;
+
+export async function uploadTarget(key: string, contentType: string): Promise<UploadTarget> {
+  const k = cleanKey(key);
+  if (env.storageProvider === "supabase") {
+    const res = await fetch(`${env.supabaseUrl}/storage/v1/object/upload/sign/${env.supabaseBucket}/${k}`, {
+      method: "POST",
+      headers: supabaseHeaders({ "Content-Type": "application/json" }),
+      body: "{}",
+    });
+    if (!res.ok) throw new Error(`Could not get ready for the upload (${res.status}): ${await res.text()}`);
+    const data = (await res.json()) as { url?: string };
+    if (!data.url) throw new Error("Could not get ready for the upload.");
+    return { url: `${env.supabaseUrl}/storage/v1${data.url}`, headers: { "Content-Type": contentType, "cache-control": "max-age=3600" } };
+  }
+  const exp = Math.floor(Date.now() / 1000) + UPLOAD_MINUTES * 60;
+  const sig = hmac(`upload|${k}|${exp}`);
+  const q = new URLSearchParams({ key: k, exp: String(exp), sig });
+  return { url: `${BASE_PATH}/api/upload?${q}`, headers: { "Content-Type": contentType } };
+}
+
+/** Used by the local upload route to check the one time address. */
+export function verifyUploadSignature(key: string, exp: string, sig: string): boolean {
+  if (!/^\d+$/.test(exp) || Number(exp) < Date.now() / 1000) return false;
+  try {
+    return safeEqual(hmac(`upload|${cleanKey(key)}|${exp}`), sig);
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a file has arrived, and how big it is (null when it isn't there). */
+export async function fileSize(key: string): Promise<number | null> {
+  const k = cleanKey(key);
+  if (env.storageProvider === "supabase") {
+    const res = await fetch(`${env.supabaseUrl}/storage/v1/object/info/${env.supabaseBucket}/${k}`, { headers: supabaseHeaders() });
+    if (res.ok) {
+      const info = (await res.json()) as { size?: number; metadata?: { size?: number; contentLength?: number } };
+      return Number(info.size ?? info.metadata?.size ?? info.metadata?.contentLength ?? 0);
+    }
+    // Older storage versions: ask for the file's headers instead.
+    const head = await fetch(`${env.supabaseUrl}/storage/v1/object/authenticated/${env.supabaseBucket}/${k}`, { method: "HEAD", headers: supabaseHeaders() });
+    if (!head.ok) return null;
+    return Number(head.headers.get("content-length") ?? 0);
+  }
+  try {
+    return (await readLocalFile(k)).length;
+  } catch {
+    return null;
+  }
 }

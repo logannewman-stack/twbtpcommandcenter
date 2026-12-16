@@ -108,6 +108,10 @@ export const env = {
     const p = read("PREVIEW_PASS");
     return p && p.length >= 24 ? p : undefined;
   },
+  /** Whether email can actually go out: on the live site that needs Resend (the preview only pretends). */
+  get canSendEmail(): boolean {
+    return this.demo || this.emailProvider === "resend" || !this.isProduction;
+  },
   get emailProvider(): "console" | "resend" {
     return read("EMAIL_PROVIDER") === "resend" ? "resend" : "console";
   },

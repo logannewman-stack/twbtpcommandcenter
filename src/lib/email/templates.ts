@@ -35,7 +35,7 @@ function quote(text: string) {
   return `<p style="margin:0 0 16px;font-family:${SERIF};font-style:italic;font-size:21px;line-height:1.45;color:${NAVY}">${esc(text)}</p>`;
 }
 
-function layout(opts: { heading: string; bodyHtml: string; button?: { text: string; href: string }; footerNote?: string }): string {
+function layout(opts: { heading: string; bodyHtml: string; button?: { text: string; href: string }; footerNote?: string; eyebrow?: string }): string {
   const button = opts.button
     ? `<tr><td style="padding:8px 36px 36px"><a href="${esc(opts.button.href)}" style="display:inline-block;background:${NAVY};color:${IVORY};border-radius:999px;padding:15px 28px;text-decoration:none;font-family:${SANS};font-size:15px;font-weight:600">${esc(opts.button.text)}</a></td></tr>`
     : `<tr><td style="padding:0 0 20px"></td></tr>`;
@@ -43,7 +43,7 @@ function layout(opts: { heading: string; bodyHtml: string; button?: { text: stri
 <body style="margin:0;padding:0;background:${CREAM}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM}"><tr><td align="center" style="padding:32px 14px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${IVORY};border:1px solid ${LINE};border-radius:18px">
-<tr><td style="padding:34px 36px 6px;font-family:${SANS};font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:${GOLD_DARK}">The Owners' Lounge</td></tr>
+<tr><td style="padding:34px 36px 6px;font-family:${SANS};font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:${GOLD_DARK}">${esc(opts.eyebrow ?? "The Owners' Lounge")}</td></tr>
 <tr><td style="padding:0 36px 12px;font-family:${SERIF};font-size:32px;font-weight:500;line-height:1.2;color:${NAVY}">${esc(opts.heading)}</td></tr>
 <tr><td style="padding:8px 36px 0">${opts.bodyHtml}</td></tr>
 ${button}
@@ -56,9 +56,14 @@ function textBlock(lines: (string | null | undefined | false)[]): string {
   return lines.filter((l) => l !== null && l !== undefined && l !== false).join("\n");
 }
 
+/** Her username, set apart so it is easy to find again. */
+function usernameBox(email: string) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;width:100%;background:${CREAM};border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:14px 18px;font-family:${SANS};font-size:14px;line-height:1.5;color:${BODY}"><span style="display:block;font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:${GOLD_DARK}">Your username</span><span style="font-size:17px;color:${NAVY}">${esc(email)}</span></td></tr></table>`;
+}
+
 // ---------------------------------------------------------------------------------------------
 
-export function invitationEmail(p: { firstName: string; link: string; needsAssessment: boolean; assessmentUrl: string }): Rendered {
+export function invitationEmail(p: { firstName: string; email: string; link: string; needsAssessment: boolean; assessmentUrl: string }): Rendered {
   const steps = [
     "Add the year to your calendar, so every Friday session is already there.",
     "Fill in Get to Know Me, so the group can start meeting you.",
@@ -69,6 +74,8 @@ export function invitationEmail(p: { firstName: string; link: string; needsAsses
     para(
       "Welcome to The Owners' Lounge. This is your space for 2027: your Becoming Blueprint, every guide and tool, your calendar, and the women walking this year with you.",
     ) +
+    para("To come in, choose your password with the button below. After that, sign in anytime with your username and password.") +
+    usernameBox(p.email) +
     para("Nothing here is due. When you have five minutes, here are three easy first steps:") +
     `<ol style="margin:0 0 18px;padding-left:20px;font-family:${SANS};font-size:16px;line-height:1.6;color:${BODY}">${steps
       .map((s) => `<li style="margin-bottom:6px">${esc(s)}</li>`)
@@ -79,27 +86,96 @@ export function invitationEmail(p: { firstName: string; link: string; needsAsses
         )
       : "") +
     para("I'm so glad you're here.<br>Leah") +
-    `<p style="margin:0 0 8px;font-family:${SANS};font-size:13px;line-height:1.6;color:#5A6475">This link is just for you and works once. If it stops working, ask for a fresh one at ${esc(
-      loungeUrl("/login"),
-    )}.</p>`;
+    linkNote();
   return {
     subject: "Welcome to The Owners' Lounge",
-    html: layout({ heading: `Welcome, ${p.firstName}.`, bodyHtml: body, button: { text: "Come on in", href: p.link }, footerNote: "You're getting this because you joined The Woman Behind the Practice." }),
+    html: layout({ heading: `Welcome, ${p.firstName}.`, bodyHtml: body, button: { text: "Choose my password", href: p.link }, footerNote: "You're getting this because you joined The Woman Behind the Practice." }),
     text: textBlock([
       `Hi ${p.firstName},`,
       "",
       "Welcome to The Owners' Lounge. This is your space for 2027: your Becoming Blueprint, every guide and tool, your calendar, and the women walking this year with you.",
+      "",
+      "To come in, choose your password here:",
+      p.link,
+      "",
+      `Your username: ${p.email}`,
+      `After that, sign in anytime at ${loungeUrl("/login")}`,
       "",
       "Nothing here is due. When you have five minutes, here are three easy first steps:",
       ...steps.map((s, i) => `${i + 1}. ${s}`),
       "",
       p.needsAssessment ? `Before our first session, please take your Personal Capacity Assessment: ${p.assessmentUrl}` : null,
       "",
-      `Come on in: ${p.link}`,
-      "",
       "I'm so glad you're here.",
       "Leah",
     ]),
+  };
+}
+
+function linkNote() {
+  return `<p style="margin:0 0 8px;font-family:${SANS};font-size:13px;line-height:1.6;color:#5A6475">This button is just for you and works for 14 days. If it stops working, choose a password anytime at ${esc(
+    loungeUrl("/auth/forgot"),
+  )}.</p>`;
+}
+
+/** For someone who takes Leah's courses: her username, a way to choose her password, and what is waiting. */
+export function courseInvitationEmail(p: { firstName: string; email: string; link: string; courses: string[] }): Rendered {
+  const what = p.courses.length === 1 ? `“${p.courses[0]}” is` : p.courses.length ? "your courses are" : "your course space is";
+  const body =
+    para(`Hi ${esc(p.firstName)},`) +
+    para(`I'm so glad you're here. ${esc(what[0].toUpperCase() + what.slice(1))} ready for you, with every lesson, video and download in one private place.`) +
+    (p.courses.length > 1 ? `<ul style="margin:0 0 18px;padding-left:20px;font-family:${SANS};font-size:16px;line-height:1.6;color:${BODY}">${p.courses.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : "") +
+    para("To come in, choose your password with the button below. After that, sign in anytime with your username and password.") +
+    usernameBox(p.email) +
+    para("Go at your own pace. Your place is saved, so you can pick up right where you left off.<br>Leah") +
+    linkNote();
+  return {
+    subject: p.courses.length === 1 ? `“${p.courses[0]}” is ready for you` : "Your course with Leah is ready",
+    html: layout({
+      eyebrow: "Leah Roling Coaching",
+      heading: `Welcome, ${p.firstName}.`,
+      bodyHtml: body,
+      button: { text: "Choose my password", href: p.link },
+      footerNote: "You're getting this because Leah opened a course for you.",
+    }),
+    text: textBlock([
+      `Hi ${p.firstName},`,
+      "",
+      `I'm so glad you're here. ${what[0].toUpperCase() + what.slice(1)} ready for you, with every lesson, video and download in one private place.`,
+      ...(p.courses.length > 1 ? p.courses.map((c) => `  ${c}`) : []),
+      "",
+      "To come in, choose your password here:",
+      p.link,
+      "",
+      `Your username: ${p.email}`,
+      `After that, sign in anytime at ${loungeUrl("/login")}`,
+      "",
+      "Leah",
+    ]),
+  };
+}
+
+/** A new course for someone who already has her password. */
+export function courseReadyEmail(p: { firstName: string; title: string; href: string }): Rendered {
+  const body =
+    para(`Hi ${esc(p.firstName)}, Leah has opened a new course for you: <strong>${esc(p.title)}</strong>.`) +
+    para("It's waiting with your other courses whenever you're ready. Sign in with your username and password.");
+  return {
+    subject: `New for you: ${p.title}`,
+    html: layout({ eyebrow: "Leah Roling Coaching", heading: "Something new is waiting.", bodyHtml: body, button: { text: "Open the course", href: p.href }, footerNote: "You're getting this because Leah opened a course for you." }),
+    text: textBlock([`Hi ${p.firstName}, Leah has opened a new course for you: ${p.title}.`, "", p.href]),
+  };
+}
+
+/** Choose (or change) a password. */
+export function passwordEmail(p: { firstName: string; link: string }): Rendered {
+  const body =
+    para(`Hi ${esc(p.firstName)}, here is your link to choose a password.`) +
+    para("It works once, for the next hour. If you didn't ask for it, you can let this email go: your password hasn't changed.");
+  return {
+    subject: "Choose your password",
+    html: layout({ eyebrow: "Leah Roling Coaching", heading: "Choose your password.", bodyHtml: body, button: { text: "Choose my password", href: p.link }, footerNote: "You asked for a password link." }),
+    text: textBlock([`Hi ${p.firstName}, here is your link to choose a password:`, p.link, "", "It works once, for the next hour. If you didn't ask for it, you can let this email go."]),
   };
 }
 

@@ -3,7 +3,8 @@ import { sql } from "../db";
 import { env, loungeUrl } from "../env";
 import { createLoginLink } from "../auth";
 import { sendEmail } from "../email/send";
-import { invitationEmail } from "../email/templates";
+import { courseInvitationEmail, invitationEmail } from "../email/templates";
+import { courseTitlesFor } from "./courses";
 import type { Member } from "../types";
 
 export const ASSESSMENT_URL = () => `${env.appUrl}/assessment`;
@@ -13,6 +14,8 @@ export type NewMember = {
   lastName: string;
   email: string;
   level: "becoming" | "legacy" | "concierge";
+  /** "client" for someone who takes Leah's courses without being in the Lounge. */
+  role?: "member" | "client";
   paymentPlan?: "full" | "3" | "6" | "12";
   honorific?: string;
   checkoutRef?: string | null;
@@ -32,8 +35,8 @@ export async function createMember(input: NewMember): Promise<{ member: Member; 
   if (existing.length) return { member: existing[0], created: false };
 
   const [member] = await sql<Member[]>`
-    insert into members (honorific, first_name, last_name, email, level, payment_plan, checkout_ref, time_zone)
-    values (${input.honorific ?? ""}, ${input.firstName.trim()}, ${input.lastName.trim()}, ${email}, ${input.level},
+    insert into members (honorific, first_name, last_name, email, level, role, payment_plan, checkout_ref, time_zone)
+    values (${input.honorific ?? ""}, ${input.firstName.trim()}, ${input.lastName.trim()}, ${email}, ${input.level}, ${input.role ?? "member"},
             ${input.paymentPlan ?? "full"}, ${input.checkoutRef ?? null}, ${input.timeZone ?? "America/Chicago"})
     returning *`;
   await sql`insert into notification_settings (member_id) values (${member.id}) on conflict do nothing`;
@@ -55,15 +58,28 @@ export async function hasAssessment(memberId: string): Promise<boolean> {
   return n > 0;
 }
 
-/** Send (or resend) her invitation with a one tap sign in link. */
-export async function sendInvitation(member: Member, opts: { resend?: boolean } = {}): Promise<boolean> {
+/** The invitation for her, with a fresh link to choose her password (the email Leah sends, or the link she copies). */
+export async function invitationFor(member: Member): Promise<{ link: string; mail: ReturnType<typeof invitationEmail>; kind: "invitation" | "course_invitation" }> {
   const link = await createLoginLink(member.id, "invitation");
-  const needsAssessment = !(await hasAssessment(member.id));
-  const mail = invitationEmail({ firstName: member.first_name, link, needsAssessment, assessmentUrl: ASSESSMENT_URL() });
+  if (member.role === "client") {
+    const courses = await courseTitlesFor(member);
+    return { link, kind: "course_invitation", mail: courseInvitationEmail({ firstName: member.first_name, email: member.email, link, courses }) };
+  }
+  const needsAssessment = member.role === "member" && !(await hasAssessment(member.id));
+  return {
+    link,
+    kind: "invitation",
+    mail: invitationEmail({ firstName: member.first_name, email: member.email, link, needsAssessment, assessmentUrl: ASSESSMENT_URL() }),
+  };
+}
+
+/** Send (or resend) her invitation: her username and a link to choose her password. */
+export async function sendInvitation(member: Member, opts: { resend?: boolean } = {}): Promise<boolean> {
+  const { mail, kind } = await invitationFor(member);
   const sent = await sendEmail({
     to: member.email,
     memberId: member.id,
-    kind: "invitation",
+    kind,
     dedupeKey: opts.resend ? undefined : `invitation:${member.id}`,
     ...mail,
   });

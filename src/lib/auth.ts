@@ -15,14 +15,37 @@ const SESSION_DAYS = 60;
 export const SIGN_IN_MINUTES = 15;
 export const INVITATION_DAYS = 14;
 
-/** Make a one use sign in link. Sign in links last 15 minutes; invitation links 14 days. */
-export async function createLoginLink(memberId: string, purpose: "sign_in" | "invitation"): Promise<string> {
+export const RESET_MINUTES = 60;
+export type LinkPurpose = "sign_in" | "invitation" | "reset";
+
+/**
+ * Make a one use link. Sign in links last 15 minutes and sign her straight in. Invitation links
+ * (14 days) and password links (one hour) open a page where she chooses her password.
+ */
+export async function createLoginLink(memberId: string, purpose: LinkPurpose): Promise<string> {
   const token = randomToken();
-  const ms = purpose === "invitation" ? INVITATION_DAYS * 86_400_000 : SIGN_IN_MINUTES * 60_000;
+  const ms = purpose === "invitation" ? INVITATION_DAYS * 86_400_000 : purpose === "reset" ? RESET_MINUTES * 60_000 : SIGN_IN_MINUTES * 60_000;
   await sql`
     insert into login_tokens (token_hash, member_id, purpose, expires_at)
     values (${sha256(token)}, ${memberId}, ${purpose}, ${new Date(Date.now() + ms)})`;
-  return loungeUrl(`/auth/verify?token=${encodeURIComponent(token)}`);
+  const page = purpose === "sign_in" ? "/auth/verify" : "/auth/welcome";
+  return loungeUrl(`${page}?token=${encodeURIComponent(token)}`);
+}
+
+/** Who a link is for, without using it up (so the page can greet her by name). */
+export async function peekLoginToken(token: string): Promise<{ member: Member; purpose: LinkPurpose } | null> {
+  if (!token || token.length > 200) return null;
+  const rows = await sql<(Member & { purpose: LinkPurpose })[]>`
+    select m.*, t.purpose from login_tokens t join members m on m.id = t.member_id
+    where t.token_hash = ${sha256(token)} and t.used_at is null and t.expires_at > now() and m.status <> 'paused'`;
+  if (!rows[0]) return null;
+  const { purpose, ...member } = rows[0];
+  return { member: member as Member, purpose };
+}
+
+/** Where she lands after signing in: the Lounge, or her courses if courses are all she has. */
+export function homeFor(m: Pick<Member, "role">): string {
+  return m.role === "client" ? "/courses" : "/";
 }
 
 /** Use up a token. Returns the member id when the token is real, unused and not expired. */
@@ -98,9 +121,14 @@ export const getCurrentMember = cache(async (): Promise<Member | null> => {
   return member;
 });
 
-export async function requireMember(): Promise<Member> {
+/**
+ * The signed in person. Course clients may only open their courses and their account, so every
+ * Lounge page and action turns them away unless it says `{ clients: true }`.
+ */
+export async function requireMember(opts: { clients?: boolean } = {}): Promise<Member> {
   const m = await getCurrentMember();
   if (!m) redirect("/login");
+  if (m.role === "client" && !opts.clients) redirect("/courses");
   return m;
 }
 
@@ -119,8 +147,8 @@ export function canWrite(m: Member): boolean {
   return (m.status === "active" || m.status === "invited") && phaseFor(m, now()) === "open";
 }
 
-export async function requireWriter(): Promise<Member> {
-  const m = await requireMember();
+export async function requireWriter(opts: { clients?: boolean } = {}): Promise<Member> {
+  const m = await requireMember(opts);
   if (!canWrite(m)) throw new Error("This account is read only.");
   return m;
 }

@@ -13,11 +13,11 @@ export function AuthFrame({ children }: { children: React.ReactNode }) {
             The Owners&rsquo; <em>Lounge</em>
           </h1>
         </div>
-        <p className="promise">A room of your own for the year, for the woman behind the practice. Twenty women, twelve Fridays, and nothing here is ever due.</p>
+        <p className="promise">A room of your own with Leah, for the woman behind the practice. Your courses, your year, and everything made for you, in one private place.</p>
         <p className="dates">
-          <span>Fridays at noon Central</span>
-          <span>First gathering January 15</span>
-          <span>Pier Sixty-Six in September</span>
+          <span>The Owners&rsquo; Lounge</span>
+          <span>Courses with Leah</span>
+          <span>Private, and just for you</span>
         </p>
       </section>
       <main className="auth-panel" id="main">

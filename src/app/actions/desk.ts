@@ -294,9 +294,11 @@ export async function resendInvitation(memberId: string): Promise<DeskState> {
   await requireAdmin();
   const member = await getMember(memberId);
   if (!member) return { error: "We couldn't find her." };
-  await sendInvitation(member, { resend: true });
+  const sent = await sendInvitation(member, { resend: true });
   revalidatePath("/desk");
-  return { ok: true, message: `A fresh invitation is on its way to ${member.first_name}.` };
+  revalidatePath("/desk/people");
+  if (!sent) return { error: `That email didn't go out. Try Copy join link and send it to ${member.first_name} yourself.` };
+  return { ok: true, message: `A fresh link is on its way to ${member.first_name}.` };
 }
 
 // Becoming Buddies ------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireMember } from "@/lib/auth";
+import { homeFor, requireMember } from "@/lib/auth";
+import { courseCountFor } from "@/lib/data/courses";
 import { nextSession } from "@/lib/data/program-data";
 import { privateLineUnread } from "@/lib/data/private-line";
 import { signedUrl } from "@/lib/storage";
@@ -18,7 +19,9 @@ import { DOWNLOAD_ONLY_AT, phaseFor } from "@/lib/lifecycle";
 import { KeepPage } from "./KeepPage";
 
 export default async function LoungeLayout({ children }: { children: React.ReactNode }) {
-  const me = await requireMember();
+  // Course clients come in too; each Lounge page turns them away on its own (see requireMember).
+  const me = await requireMember({ clients: true });
+  const isClient = me.role === "client";
   const photo = me.photo_path ? await signedUrl(me.photo_path) : null;
   const isAdmin = me.role === "admin";
   const displayName = [me.honorific, fullName(me)].filter(Boolean).join(" ");
@@ -27,7 +30,10 @@ export default async function LoungeLayout({ children }: { children: React.React
 
   // The Concierge Year's private line with Leah (and Leah's view of all of them).
   const extra: { href: string; label: string; icon: IconName; count?: number }[] = [];
-  if (me.level === "concierge" || isAdmin) {
+  if (me.role === "member" && (await courseCountFor(me)) > 0) {
+    extra.push({ href: "/courses", label: "Courses", icon: "course" });
+  }
+  if ((me.level === "concierge" && me.role === "member") || isAdmin) {
     const unread = await privateLineUnread(me);
     extra.push({ href: "/private", label: isAdmin ? "Private lines" : "My line to Leah", icon: "letter", count: unread });
   }
@@ -38,39 +44,43 @@ export default async function LoungeLayout({ children }: { children: React.React
         Skip to the page
       </a>
       <aside className="side">
-        <Link href="/" className="brand">
+        <Link href={homeFor(me)} className="brand">
           <div className="eyebrow">Leah Roling Coaching</div>
-          <div className="name">The Owners&rsquo; Lounge</div>
-          <div className="sub">The Woman Behind the Practice · 2027</div>
+          <div className="name">{isClient ? "Courses with Leah" : <>The Owners&rsquo; Lounge</>}</div>
+          <div className="sub">The Woman Behind the Practice</div>
         </Link>
-        {phase !== "download_only" && <SideNav isAdmin={isAdmin} extra={extra} />}
-        {next && phase !== "download_only" && (
+        {phase !== "download_only" && <SideNav isAdmin={isAdmin} extra={extra} client={isClient} />}
+        {next && phase !== "download_only" && !isClient && (
           <Link href="/" className="side-next">
             <div className="k">Next gathering</div>
             <div className="v">{formatDayLong(next.session_at, me.time_zone).replace(/^\w+, /, "")}</div>
             <div className="w">{formatTimeRange(next.session_at, next.session_minutes, me.time_zone)}</div>
           </Link>
         )}
-        <MeLink>
+        <MeLink href={isClient ? "/account" : "/me"}>
           <Avatar initials={initials(me)} photoUrl={photo} tone="gold" />
           <span>
             <span className="who" style={{ display: "block" }}>
               {displayName}
             </span>
-            <span className="what">Get to Know Me and settings</span>
+            <span className="what">{isClient ? "Your account" : "Get to Know Me and settings"}</span>
           </span>
         </MeLink>
       </aside>
 
       <div>
         <header className="mobile-top">
-          <Link href="/" className="brand-mini">
+          <Link href={homeFor(me)} className="brand-mini">
             <span className="monogram" aria-hidden="true">
-              OL
+              {isClient ? "LR" : "OL"}
             </span>
-            The Owners&rsquo; Lounge
+            {isClient ? "Courses with Leah" : <>The Owners&rsquo; Lounge</>}
           </Link>
-          <Link href="/me" aria-label="Get to Know Me and settings" style={{ display: "inline-flex", minHeight: 44, alignItems: "center" }}>
+          <Link
+            href={isClient ? "/account" : "/me"}
+            aria-label={isClient ? "Your account" : "Get to Know Me and settings"}
+            style={{ display: "inline-flex", minHeight: 44, alignItems: "center" }}
+          >
             <Avatar initials={initials(me)} photoUrl={photo} size="sm" tone="gold" />
           </Link>
         </header>
@@ -101,7 +111,7 @@ export default async function LoungeLayout({ children }: { children: React.React
           </footer>
         </main>
       </div>
-      {phase !== "download_only" && <BottomBar isAdmin={isAdmin} extra={extra} />}
+      {phase !== "download_only" && <BottomBar isAdmin={isAdmin} extra={extra} client={isClient} />}
       <Toaster />
     </div>
   );

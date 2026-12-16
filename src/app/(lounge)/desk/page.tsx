@@ -168,6 +168,14 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             <Icon name="progress" />
             See everyone&apos;s year
           </Link>
+          <Link className="btn" href="/desk/courses">
+            <Icon name="course" />
+            Courses
+          </Link>
+          <Link className="btn" href="/desk/people">
+            <Icon name="people" />
+            People and invitations
+          </Link>
         </div>
       </header>
 
@@ -636,7 +644,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           Members
         </h2>
         <div className="grid grid-2">
-          <Disclosure title="Add a woman" hint="Enrollment adds her on its own. Use this for anyone who joined another way.">
+          <Disclosure title="Add a woman" hint="Enrollment adds her on its own. To add several people at once, or course clients, use People and invitations.">
             <DeskForm action={addMember} submit="Add her" clearOnSave>
               <MemberFields />
               <label className="check">
@@ -671,7 +679,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
                     </label>
                   </DeskForm>
                   {(r.status === "invited" || r.status === "active") && (
-                    <DeskButton run={resendInvitation.bind(null, r.id)} label={r.status === "invited" ? "Resend her invitation" : "Send a fresh sign in link"} />
+                    <DeskButton run={resendInvitation.bind(null, r.id)} label={r.status === "invited" ? "Resend her invitation" : "Email her a new password link"} />
                   )}
                   <p className="meta small" style={{ margin: 0 }}>
                     {r.invited_at ? `Invited ${formatMonthDay(r.invited_at, tz)}. ` : "Not invited yet. "}

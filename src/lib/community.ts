@@ -9,7 +9,7 @@ import { room as roomInfo } from "./program";
 /** Open question in the spec (Section 16). Suggested answer: Leah only. Set false for "no one". */
 export const LEAH_SEES_ANONYMOUS_NAMES = true;
 
-export type Viewer = { id: string; role: "member" | "admin" };
+export type Viewer = { id: string; role: "member" | "admin" | "client" };
 
 export type AuthorRow = {
   member_id: string;

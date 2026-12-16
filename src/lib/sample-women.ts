@@ -20,6 +20,9 @@ export const SAMPLE_PRIVATE_NOTE = "Home for dinner four nights a week by March.
 
 /** A sample woman is a member (never an admin) with an @example.com address. */
 const isSample = (sql: Sql) => sql`role = 'member' and lower(email) like ${"%@" + SAMPLE_DOMAIN}`;
+/** Sample course clients are taken away with the sample women. */
+const isSampleClient = (sql: Sql) => sql`role = 'client' and lower(email) like ${"%@" + SAMPLE_DOMAIN}`;
+const SAMPLE_COURSE_PREFIX = "sample-";
 
 export async function sampleWomenCount(sql: Sql): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from members where ${isSample(sql)}`;
@@ -36,8 +39,15 @@ export async function realWomenCount(sql: Sql): Promise<number> {
 /** Takes away every sample woman and everything she brought, and the stand in links she set. */
 export async function removeSampleWomen(sql: Sql): Promise<number> {
   const women = await sql<{ id: string }[]>`select id from members where ${isSample(sql)}`;
-  const ids = women.map((w) => w.id);
+  const clients = await sql<{ id: string }[]>`select id from members where ${isSampleClient(sql)}`;
+  const ids = [...women, ...clients].map((w) => w.id);
   const files: string[] = [];
+  for (const r of await sql<{ p: string | null }[]>`
+    select l.video_path as p from course_lessons l join courses c on c.id = l.course_id where c.slug like ${SAMPLE_COURSE_PREFIX + "%"}
+    union all
+    select f.file_path from lesson_files f join course_lessons l on l.id = f.lesson_id join courses c on c.id = l.course_id
+      where c.slug like ${SAMPLE_COURSE_PREFIX + "%"}`)
+    if (r.p) files.push(r.p);
   if (ids.length) {
     for (const r of await sql<{ p: string | null }[]>`select pdf_path as p from blueprints where member_id in ${sql(ids)}`) if (r.p) files.push(r.p);
     for (const r of await sql<{ p: string | null }[]>`select photo_path as p from wall_items where member_id in ${sql(ids)}`) if (r.p) files.push(r.p);
@@ -52,13 +62,14 @@ export async function removeSampleWomen(sql: Sql): Promise<number> {
     await tx`delete from reactions where target_type = 'reply' and target_id not in (select id from replies)`;
     await tx`delete from reactions where target_type = 'wall' and target_id not in (select id from wall_items)`;
     await tx`update library_items set file_path = null where file_path like ${SAMPLE_PREFIX + "%"}`;
+    await tx`delete from courses where slug like ${SAMPLE_COURSE_PREFIX + "%"}`;
     await tx`update months set leah_note = null where leah_note = ${SAMPLE_FEB_NOTE}`;
     await tx`update months set replay_link = null where replay_link = ${SAMPLE_REPLAY}`;
     await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION}`;
     await tx`update settings set value = ${tx.json("")} where key = 'default_join_link' and value = ${tx.json(SAMPLE_JOIN_LINK)}`;
   });
   for (const f of files) await deleteFile(f).catch(() => undefined);
-  return ids.length;
+  return women.length;
 }
 
 
@@ -299,8 +310,101 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
       (${ids.Priya}, false, ${"Yes, please. Thursday afternoons are easiest for me."}, ${at(6)}, null)`;
   }
 
+  await fillSampleCourses(sql, ids, opts);
+
   return opts.files
     ? "Twenty sample women are in the Lounge, with posts, the Wall, Book Club, Buddies and Blueprints."
     : "Twenty sample women are in the Lounge. Their photos and PDFs will appear once file storage is connected.";
 }
 
+
+// Sample courses ---------------------------------------------------------------------------------
+
+/** A course client in the preview: someone who takes Leah's courses but isn't in the Lounge. */
+export const SAMPLE_CLIENT_EMAIL = "kelly.hart@example.com";
+
+const SAMPLE_COURSE = {
+  slug: "sample-calm-mornings",
+  title: "Calm Mornings, Steady Days",
+  subtitle: "Four short lessons for owners who start the day already behind",
+  description:
+    "Most of us walk into the practice already carrying the whole day. This short course is about the first hour: what you protect, what you let go of, and how you set the tone for everyone who works with you.\n\nEach lesson takes about fifteen minutes. Watch, read, and try the one small thing at the end before the next lesson.",
+  lessons: [
+    {
+      title: "Where your morning really goes",
+      summary: "A gentle look at the first hour, without judging it.",
+      body: "Before we change anything, we notice. For the next three mornings, jot down what you do in the first hour after you wake up and the first hour at the practice.\n\nNo fixing yet. Just notice what fills the space, and how you feel when you walk in the door.\n\nThe worksheet below has a simple page for this.",
+      file: "Morning notes worksheet",
+    },
+    {
+      title: "The one thing you protect",
+      summary: "Choosing a single anchor for your first hour.",
+      body: "Look back at your notes. Is there one thing that, when it happens, makes the whole day steadier? A walk, a quiet coffee, ten minutes before the huddle with your door closed.\n\nChoose one. Just one. Protect it for a week, and notice what changes.",
+    },
+    {
+      title: "Setting the tone at the huddle",
+      summary: "How your first five minutes with the team shape their day.",
+      body: "Your team reads you before you say a word. This lesson walks through a calm, three part huddle: one win from yesterday, one thing to watch today, and one way we'll take care of each other.\n\nTry it three times this week.",
+      file: "Three part huddle card",
+    },
+    {
+      title: "When the morning goes sideways",
+      summary: "A kind plan for the days that don't go to plan.",
+      body: "Some mornings will still go sideways: a sick child, a cancelled patient, a broken compressor. The goal isn't a perfect morning. It's coming back to yourself quickly.\n\nWrite down your two minute reset: one breath, one sentence you tell yourself, one next step.",
+    },
+  ],
+};
+
+const SAMPLE_DRAFT = {
+  slug: "sample-leading-through-change",
+  title: "Leading Your Team Through Change",
+  subtitle: "A draft Leah is still building",
+  lessons: ["Telling your team what's changing", "Listening for what they're afraid of"],
+};
+
+/**
+ * Two sample courses: one published, open to the Leadership Legacy and Concierge Year and given to
+ * Kelly, a sample course client; and one still a draft. Lessons are dated so a few are done.
+ */
+async function fillSampleCourses(sql: Sql, ids: Record<string, string>, opts: { files: boolean }): Promise<void> {
+  const [kelly] = await sql<{ id: string }[]>`
+    insert into members (first_name, last_name, email, role, level, status, time_zone, last_seen_at, guide_dismissed, invited_at)
+    values ('Kelly', 'Hart', ${SAMPLE_CLIENT_EMAIL}, 'client', 'becoming', 'active', 'America/Chicago', ${new Date(clock() - 86_400_000)}, true, now())
+    on conflict (lower(email)) do update set role = 'client'
+    returning id`;
+  await sql`insert into notification_settings (member_id) values (${kelly.id}) on conflict do nothing`;
+
+  const [have] = await sql<{ n: number }[]>`select count(*)::int as n from courses where slug = ${SAMPLE_COURSE.slug}`;
+  if (have.n) return;
+
+  const [course] = await sql<{ id: string }[]>`
+    insert into courses (slug, title, subtitle, description, cover_tone, status, levels, sort)
+    values (${SAMPLE_COURSE.slug}, ${SAMPLE_COURSE.title}, ${SAMPLE_COURSE.subtitle}, ${SAMPLE_COURSE.description}, 'navy', 'published', ${["legacy", "concierge"]}, 10)
+    returning id`;
+  const lessonIds: string[] = [];
+  for (const [i, l] of SAMPLE_COURSE.lessons.entries()) {
+    const [row] = await sql<{ id: string }[]>`
+      insert into course_lessons (course_id, title, summary, body, sort) values (${course.id}, ${l.title}, ${l.summary}, ${l.body}, ${(i + 1) * 10})
+      returning id`;
+    lessonIds.push(row.id);
+    if (l.file && opts.files) {
+      const pdf = samplePdf(l.file, [l.file, "Your notes"]);
+      const path = await putFile(`${SAMPLE_PREFIX}courses/${course.id}/${i + 1}-worksheet.pdf`, pdf, "application/pdf");
+      await sql`insert into lesson_files (lesson_id, name, file_path, size_bytes) values (${row.id}, ${l.file}, ${path}, ${pdf.length})`;
+    }
+  }
+  await sql`insert into course_grants (course_id, member_id) values (${course.id}, ${kelly.id}) on conflict do nothing`;
+  const done = (who: string, n: number, daysAgo: number) =>
+    lessonIds.slice(0, n).map((lessonId, i) => sql`
+      insert into lesson_progress (member_id, lesson_id, completed_at)
+      values (${who}, ${lessonId}, ${new Date(clock() - (daysAgo + (n - i) * 2) * 86_400_000)}) on conflict do nothing`);
+  await Promise.all([...done(kelly.id, 1, 1), ...(ids.Jenna ? done(ids.Jenna, 2, 3) : []), ...(ids.Priya ? done(ids.Priya, 4, 5) : [])]);
+
+  const [draft] = await sql<{ id: string }[]>`
+    insert into courses (slug, title, subtitle, cover_tone, status, sort)
+    values (${SAMPLE_DRAFT.slug}, ${SAMPLE_DRAFT.title}, ${SAMPLE_DRAFT.subtitle}, 'blush', 'draft', 20)
+    returning id`;
+  for (const [i, title] of SAMPLE_DRAFT.lessons.entries()) {
+    await sql`insert into course_lessons (course_id, title, sort) values (${draft.id}, ${title}, ${(i + 1) * 10})`;
+  }
+}

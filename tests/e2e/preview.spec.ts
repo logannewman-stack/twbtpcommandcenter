@@ -122,3 +122,41 @@ test("every room opens in the preview at 390px", async ({ page }) => {
     expect(overflow, `${url} scrolls sideways`).toBeLessThanOrEqual(1);
   }
 });
+
+test("the preview shows a course client and Leah's courses", async ({ page }) => {
+  // Kelly takes Leah's courses without being in the Lounge: she sees only her courses.
+  await page.goto("/lounge/preview/kelly");
+  await expect(page).toHaveURL(/\/lounge\/courses$/);
+  await expect(page.getByRole("heading", { name: "Welcome, Kelly." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "The Table" })).toHaveCount(0);
+  await page.goto("/lounge/table");
+  await expect(page).toHaveURL(/\/lounge\/courses$/);
+  await page.getByRole("link", { name: "Keep going" }).click();
+  await expect(page.getByText(/Lesson 2 of 4/)).toBeVisible();
+  for (const url of ["/lounge/courses", "/lounge/courses/sample-calm-mornings", page.url(), "/lounge/account"]) {
+    await page.goto(url);
+    await expect(page.locator("main h1").first(), url).toBeVisible();
+    expect(copyProblems(await page.locator("body").innerText()), url).toEqual([]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${url} scrolls sideways`).toBeLessThanOrEqual(1);
+  }
+  // Maria's level doesn't have the sample course; Jenna's does.
+  await page.goto("/lounge/preview/maria?to=/courses/sample-calm-mornings");
+  await expect(page.getByText("This room isn't here")).toBeVisible();
+  await page.goto("/lounge/preview/jenna?to=/courses");
+  await expect(page.getByText("Calm Mornings, Steady Days").first()).toBeVisible();
+  // Leah's course builder and her People page.
+  for (const url of ["/lounge/preview/leah?to=/desk/courses", "/lounge/desk/people"]) {
+    await page.goto(url);
+    await expect(page.locator("main h1").first(), url).toBeVisible();
+    expect(copyProblems(await page.locator("body").innerText()), url).toEqual([]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `${url} scrolls sideways`).toBeLessThanOrEqual(1);
+  }
+  await page.goto("/lounge/desk/courses");
+  await page.getByRole("link", { name: /Calm Mornings, Steady Days/ }).click();
+  await expect(page.getByRole("heading", { name: "Calm Mornings, Steady Days" })).toBeVisible();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, "the course editor scrolls sideways").toBeLessThanOrEqual(1);
+});
