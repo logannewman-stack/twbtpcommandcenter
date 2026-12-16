@@ -1,3 +1,4 @@
+import { readMemberListSetting } from "@/lib/setup/people-import";
 import { describe, expect, it } from "vitest";
 import { parsePeopleText, takenOnFrom } from "@/lib/people-lines";
 
@@ -78,5 +79,15 @@ describe("Leah's member list", () => {
     expect(takenOnFrom("Taken Dec 20", TODAY)?.toISOString().slice(0, 10)).toBe("2025-12-20");
     expect(takenOnFrom("11/29", TODAY)?.toISOString().slice(0, 10)).toBe("2026-11-29");
     expect(takenOnFrom("Not yet", TODAY)).toBeUndefined();
+  });
+});
+
+describe("MEMBER_LIST in Vercel", () => {
+  it("reads the list as pasted, or encoded so tabs and line breaks survive", () => {
+    const sheet = "Name\tStatus\tEmail\nAda Lovelace\tIn\tada@example.com";
+    expect(readMemberListSetting(undefined)).toBe("");
+    expect(readMemberListSetting("  ")).toBe("");
+    expect(readMemberListSetting(sheet)).toBe(sheet);
+    expect(readMemberListSetting(`base64:${Buffer.from(sheet).toString("base64")}`)).toBe(sheet);
   });
 });

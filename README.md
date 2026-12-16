@@ -136,6 +136,13 @@ none yet, so an edit made in the Lounge is never undone. Anyone whose Status isn
 like) is held back and named. Rows without an email go back into the box to fix. Her **word for the year** shows on My
 Blueprint, in Everyone's year, and can be set from the Blueprint upload on Leah's Desk.
 
+**Without pasting:** set `MEMBER_LIST` in Vercel (Production, Sensitive) to the same rows, header row included, as they are
+or as `base64:` and the rows encoded (so tabs and line breaks survive the settings page). The next production deploy with a
+database brings them in exactly as the paste box would (`src/lib/setup/people-import.ts`), once for each version of the list,
+so someone Leah later takes out isn't brought back by the next deploy. **Nobody is emailed:** Leah sends each invitation
+from People and invitations when she's ready. Only counts are kept (the `member_list_import` setting) and shown on the
+status page; the list itself stays in Vercel's settings.
+
 ## Coaching and groups
 
 **One on one coaching.** Anyone can be coached by Leah: a client outside the Lounge, or a Lounge woman at any level. Tick
@@ -217,6 +224,18 @@ the women. It never shows a secret or an email address.
 ### Today: from preview to real invitations
 
 The short path, in order. Each step is explained further down.
+
+Already set in Vercel (December 16): `ADMIN_EMAIL`, `TEAM_EMAIL`, `EMAIL_REPLY_TO`, `RESEND_API_KEY`, `CRON_SECRET`,
+`ASSESSMENT_WEBHOOK_SECRET`, `APP_URL` and `MEMBER_LIST`. What's left:
+
+1. **Database and files:** in Vercel, **Storage**, connect **Supabase** to this project for **Production** (step 1 below).
+2. **Redeploy** (Deployments, the newest one's menu, Redeploy), then check `/lounge/api/status`. The deploy sets up the
+   tables, Leah's and her team's accounts, and brings in the member list.
+3. **Sign in:** "Forgot your password" at `/lounge/login`, with your own email. Leah does the same.
+4. **Checkout to invitation:** the Stripe webhook and `STRIPE_WEBHOOK_SECRET` (step 4 below).
+5. **Invitations,** when Leah is ready: People and invitations, **Send invitation** next to each woman.
+
+Before that was set, the path was:
 
 1. **Database and files:** in Vercel, **Storage**, connect **Supabase** to this project for **Production** (step 1 below).
 2. **Settings, Environment Variables** (Production): `ADMIN_EMAIL` (Leah's email first) and `PREVIEW_PASS` (step 1 below).

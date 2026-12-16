@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sampleWomenCount } from "@/lib/sample-women";
+import { MEMBER_LIST_SETTING, type MemberListImport } from "@/lib/setup/people-import";
 
 // A plain checklist of what the live site still needs, for whoever is setting it up.
 // Open /lounge/api/status in a browser. It says only whether each piece is in place,
@@ -117,6 +118,22 @@ export async function GET() {
       ok: samples === 0 || !live,
       detail: samples === 0 ? "None in the Lounge." : `${samples} are still in the Lounge. Remove them in Leah's Desk before inviting anyone.`,
     });
+  }
+  if (dbOk && !demo) {
+    // Counts only: never a name or an address.
+    const [row] = await sql<{ value: MemberListImport }[]>`select value from settings where key = ${MEMBER_LIST_SETTING}`.catch(() => []);
+    const listSet = Boolean(process.env.MEMBER_LIST?.trim());
+    if (row || listSet) {
+      const r = row?.value;
+      const women = (n: number) => (n === 1 ? "1 woman" : `${n} women`);
+      invite.push({
+        name: "Member list",
+        ok: true,
+        detail: r
+          ? `${women(r.added)} came in from it${r.already ? `, ${women(r.already)} were already here` : ""}${r.held ? `, ${r.held} held back until they're in` : ""}. Nobody was emailed: send each invitation in People and invitations when Leah is ready.`
+          : "Comes in with the next deploy.",
+      });
+    }
   }
   if (pass) invite.push({ name: "Preview pass", ok: !live, detail: "Still on. Delete PREVIEW_PASS in Vercel once email works." });
   invite.push({

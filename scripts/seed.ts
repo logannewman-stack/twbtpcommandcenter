@@ -9,6 +9,7 @@ import postgres from "postgres";
 import { connection } from "../src/lib/db-config";
 import { parseAdminEmails } from "../src/lib/env";
 import { fillSampleWomen } from "../src/lib/sample-women";
+import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
 import { LIBRARY, seedProgram } from "../src/lib/setup/program-seed";
 import { loadEnv } from "./lib/load-env";
 
@@ -51,6 +52,16 @@ async function main() {
   );
   const { ensureBucket } = await storage();
   console.log(await ensureBucket());
+  // MEMBER_LIST in Vercel: rows from Leah's member list, brought in once per version. Counts only in the log.
+  const memberList = readMemberListSetting(process.env.MEMBER_LIST);
+  if (memberList) {
+    const done = await importMemberList(sql, memberList);
+    console.log(
+      done
+        ? `Member list: ${done.added} added, ${done.already} already here, ${done.filled} with scores or words filled in, ${done.held} held back, ${done.unreadable} unreadable lines. Nobody was emailed.`
+        : "Member list: this version was already added.",
+    );
+  }
   if (libraryDirArg) await uploadLibrary(libraryDirArg.split("=")[1]);
   if (SAMPLE) {
     console.log(await fillSampleWomen(sql, { files: true }));

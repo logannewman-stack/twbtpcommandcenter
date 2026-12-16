@@ -7,7 +7,8 @@ import { sql } from "@/lib/db";
 import { tellPeopleAboutCourse } from "@/lib/data/course-mail";
 import { getMember, createMember, sendInvitation } from "@/lib/data/members";
 import { env } from "@/lib/env";
-import { parsePeopleText, type ListPerson } from "@/lib/people-lines";
+import { parsePeopleText } from "@/lib/people-lines";
+import { fillFromList } from "@/lib/setup/people-import";
 import type { DeskState } from "./desk";
 
 const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
@@ -19,42 +20,6 @@ function refresh() {
 }
 
 export type InviteState = DeskState & { problems?: string[]; problemLines?: string[] };
-
-/**
- * What her member list adds beyond name and email: her scores (as an assessment Leah entered, once),
- * and her true north and word for the year (only where the Desk doesn't have them already, so an
- * edit Leah made in the Lounge is never undone by pasting the list again). Returns what was filled.
- */
-async function fillFromList(memberId: string, p: ListPerson): Promise<boolean> {
-  let filled = false;
-  if (p.scores) {
-    const s = p.scores;
-    const same = await sql`
-      select 1 from assessments where member_id = ${memberId}
-        and energy = ${s.energy} and emotional = ${s.emotional} and decision = ${s.decision}
-        and leadership = ${s.leadership} and relationship = ${s.relationship}
-      limit 1`;
-    if (!same.length) {
-      await sql`
-        insert into assessments (member_id, email, taken_at, source, energy, emotional, decision, leadership, relationship)
-        values (${memberId}, ${p.email}, ${p.takenOn ?? new Date()}, 'leah', ${s.energy}, ${s.emotional}, ${s.decision}, ${s.leadership}, ${s.relationship})`;
-      filled = true;
-    }
-  }
-  if (p.trueNorth || p.word) {
-    const rows = await sql`
-      insert into blueprints (member_id, true_north, word) values (${memberId}, ${p.trueNorth ?? null}, ${p.word ?? null})
-      on conflict (member_id) do update set
-        true_north = coalesce(blueprints.true_north, excluded.true_north),
-        word = coalesce(blueprints.word, excluded.word),
-        updated_at = now()
-      where (blueprints.true_north is null and excluded.true_north is not null)
-         or (blueprints.word is null and excluded.word is not null)
-      returning member_id`;
-    if (rows.length) filled = true;
-  }
-  return filled;
-}
 
 /**
  * Adds several people at once (one per line), gives them any courses Leah chose, and sends each
@@ -108,7 +73,7 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
     }
     (created ? added : already).push(member.first_name);
     (created ? newIds : oldIds).push(member.id);
-    if (member.role === "member" && (await fillFromList(member.id, p))) filled++;
+    if (member.role === "member" && (await fillFromList(sql, member.id, p))) filled++;
   }
   const everyone = [...newIds, ...oldIds];
   // Coaching and a group come before the invitations go out, so each invitation says what's waiting.

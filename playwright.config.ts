@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { SAMPLE_MEMBER_LIST_SETTING } from "./tests/fixtures/member-list";
 
 // End to end tests run against a production build on port 3100, with its own database
 // (owners_lounge_test) reset and filled with the sample women before the server starts.
@@ -40,6 +41,8 @@ export default defineConfig({
         CRON_SECRET: "e2e-cron",
         STRIPE_WEBHOOK_SECRET: "whsec_e2e_only",
         ASSESSMENT_WEBHOOK_SECRET: "e2e-assessment-secret",
+        // As set in Vercel: the deploy brings these women in once (see tests/e2e/import.spec.ts).
+        MEMBER_LIST: SAMPLE_MEMBER_LIST_SETTING,
       },
     },
     {
