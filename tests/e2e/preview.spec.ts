@@ -172,7 +172,8 @@ test("Leah's team sees the Desk, but not the private lines or notes shared with 
   await expect(page).toHaveURL(/\/lounge\/desk$/);
   // People and invitations shows the team, but only Leah can change it.
   await page.goto("/lounge/desk/people");
-  await expect(page.getByRole("heading", { name: "Your team" }).or(page.getByText("Your team", { exact: true })).first()).toBeVisible();
+  await expect(page.getByText("Leah\u2019s team", { exact: true })).toBeVisible();
+  await expect(page.getByText(/stay hers alone/)).toBeVisible();
   await expect(page.getByText("Add someone to your team")).toHaveCount(0);
   expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
 });

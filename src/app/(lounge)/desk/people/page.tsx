@@ -354,11 +354,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 
       <section className="card stack-sm" aria-labelledby="team">
         <p className="label" id="team">
-          Your team
+          {leah ? "Your team" : "Leah\u2019s team"}
         </p>
         <p className="small" style={{ margin: 0 }}>
-          Your team sees Leah&apos;s Desk, Courses, and People and invitations, so they can help with uploads, invitations and the Library. The
-          private lines, notes shared with you, and the names on posts made without a name stay yours alone.
+          {leah
+            ? "Your team sees Leah's Desk, Courses, and People and invitations, so they can help with uploads, invitations and the Library. The private lines, notes shared with you, and the names on posts made without a name stay yours alone."
+            : "Leah's team sees Leah's Desk, Courses, and People and invitations, to help with uploads, invitations and the Library. The private lines, notes shared with Leah, and the names on posts made without a name stay hers alone."}
         </p>
         <ul className="team-list">
           {team.map((t) => {
