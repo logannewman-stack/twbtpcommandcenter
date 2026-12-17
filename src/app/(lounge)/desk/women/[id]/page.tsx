@@ -59,6 +59,12 @@ export default async function HerYearPage({ params }: { params: Promise<{ id: st
           <Link className="btn" href={`/meet/${s.id}`}>
             Her Get to Know Me
           </Link>
+          {isLeah(me) && (
+            <Link className="btn" href={`/rooms/${s.id}`}>
+              <Icon name="room" />
+              Her room
+            </Link>
+          )}
           {s.level === "concierge" && isLeah(me) && (
             <Link className="btn" href={`/private/${s.id}`}>
               <Icon name="letter" />

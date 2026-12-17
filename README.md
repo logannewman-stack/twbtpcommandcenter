@@ -64,6 +64,7 @@ src/app/(lounge)/(rooms)/  the rooms every woman visits: Welcome, Library, My Bl
 src/app/(lounge)/desk/     Leah's Desk, with Everyone's year (desk/women) and each woman's year (desk/women/[id])
 src/lib/data/progress.ts   how each woman's year is going, and what Leah may see of it
 src/app/(lounge)/private/  the Concierge Year's private line with Leah
+src/app/(lounge)/room/     My Room: each woman's own room with Leah (rooms/ is Leah's list and her view of one room)
 src/app/globals.css   the whole design system: colors, type, cards, motion
 src/app/api/          Stripe webhook, assessment results, cron
 ```
@@ -158,11 +159,26 @@ her menu with a count of what's new. Only the people in a group, Leah and her te
 tables (`group_posts`, `group_replies`), so nothing written in a group can reach a Lounge page, a Lounge email or another
 group. **Rename or close** a group from the same list; closing it takes it away from its people and keeps it for Leah.
 
+## My Room
+
+Every woman (Lounge women at every level, coaching and course clients too) has her own room with Leah, under **My Room** in
+her menu, titled with her name. Leah opens **Rooms** in her menu, or **Her room** on a woman's year, and adds whatever she
+likes: a note, a link (YouTube, Vimeo, Loom and Wistia links play right there), a file sent straight to storage,
+or **something for her to work on**, which sits at the top of the room with a Done box. The woman answers on anything, with
+words or a file, adds her own work, and ticks things done. Leah's view of a room also shows her practice at a glance (name,
+city, years in dentistry, level, when she last came in) and her work there (to work on, done, what she's added), with links
+to her year and her Get to Know Me. Welcome shows a woman what's waiting for her in her room.
+
+Only Leah and the woman can open a room: not Leah's team, not the other women, not the Supabase web API (row level
+security, like every table). One email per burst: the first thing added in an hour sends an email with just the title, the
+rest wait in the room. A woman who hasn't joined yet isn't emailed; her room is ready when she comes in. Tables:
+`room_items`, `room_replies` (`db/migrations/008_rooms.sql`); files live under `rooms/<her id>/` in private storage.
+
 ## Leah's team
 
 `TEAM_EMAIL` (Vercel, same format as `ADMIN_EMAIL`) lists the people who help Leah run the Lounge. They see Leah's Desk,
 Everyone's year, Courses, People and invitations and every group, so they can help with uploads, invitations and the
-Library. They never see a private line, the notes women share with Leah, or the name on a post shared without one; those stay
+Library. They never see a private line, a woman's room, the notes women share with Leah, or the name on a post shared without one; those stay
 with the people in `ADMIN_EMAIL`. Someone in both lists is treated as team. Leah can also **Add someone to your team** and
 **Take off the team** in People and invitations, and copy a teammate's join link there. The preview pass is for `ADMIN_EMAIL`
 only; a teammate comes in with a join link and a password.

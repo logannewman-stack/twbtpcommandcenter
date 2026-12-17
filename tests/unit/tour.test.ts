@@ -11,7 +11,7 @@ describe("the walkthrough", () => {
   it("walks a member through the rooms of the menu, in order", () => {
     const k = keys({ role: "member", level: "legacy", firstName: "Jenna" });
     expect(k[0]).toBe("hello");
-    expect(k).toEqual(expect.arrayContaining(["welcome", "library", "blueprint", "year", "table", "wall", "book", "meet", "me"]));
+    expect(k).toEqual(expect.arrayContaining(["welcome", "room", "library", "blueprint", "year", "table", "wall", "book", "meet", "me"]));
     expect(k.at(-1)).toBe("me");
     expect(k).not.toContain("line");
     expect(k).not.toContain("courses");
@@ -24,14 +24,16 @@ describe("the walkthrough", () => {
 
   it("gives a course client her courses and account, nothing from the Lounge", () => {
     const k = keys({ role: "client", firstName: "Kelly" });
-    expect(k).toEqual(["hello", "courses", "lesson", "account"]);
+    expect(k).toEqual(["hello", "courses", "lesson", "room", "account"]);
   });
 
   it("shows Leah her private lines on the Desk, and not her team", () => {
     expect(keys({ role: "admin", firstName: "Leah" })).toContain("lines");
+    expect(keys({ role: "admin", firstName: "Leah" })).toContain("rooms");
     const team = keys({ role: "admin", team: true, firstName: "Sam" });
     expect(team).toContain("desk");
     expect(team).not.toContain("lines");
+    expect(team).not.toContain("rooms");
   });
 
   it("follows the house copy rules on every stop", () => {

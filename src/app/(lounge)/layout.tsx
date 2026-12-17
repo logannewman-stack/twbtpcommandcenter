@@ -5,6 +5,7 @@ import { courseCountFor } from "@/lib/data/courses";
 import { nextSession } from "@/lib/data/program-data";
 import { allGroups, groupsFor } from "@/lib/data/groups";
 import { privateLineUnread } from "@/lib/data/private-line";
+import { roomUnread } from "@/lib/data/rooms";
 import { signedUrl } from "@/lib/storage";
 import { env } from "@/lib/env";
 import { PERSONAS } from "@/lib/preview";
@@ -31,9 +32,12 @@ export default async function LoungeLayout({ children }: { children: React.React
   const next = await nextSession(now());
   const phase = phaseFor(me, now());
 
-  // Courses, the private line with Leah (The Concierge Year and coaching; Leah sees all of them),
+  // Her room, courses, the private line with Leah (The Concierge Year and coaching; Leah sees all of them),
   // and any groups she's in.
   const extra: { href: string; label: string; icon: IconName; count?: number }[] = [];
+  // Her own room with Leah, first; Leah sees every room. Leah's team doesn't.
+  if (!isAdmin) extra.push({ href: "/room", label: "My Room", icon: "room", count: await roomUnread(me) });
+  if (isAdmin && !me.team) extra.push({ href: "/rooms", label: "Rooms", icon: "room", count: await roomUnread(me) });
   const hasCourses = me.role === "member" && (await courseCountFor(me)) > 0;
   if (hasCourses) {
     extra.push({ href: "/courses", label: "Courses", icon: "course" });

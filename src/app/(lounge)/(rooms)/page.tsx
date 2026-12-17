@@ -3,6 +3,7 @@ import { requireMember, canWrite } from "@/lib/auth";
 import { mainCalendarLinks } from "@/lib/calendar-links";
 import { sql } from "@/lib/db";
 import { getMonths, getSetting, joinLinkFor, nextSession } from "@/lib/data/program-data";
+import { openTasks, roomUnread } from "@/lib/data/rooms";
 import { MONTH_NAMES, ONE_THINGS, PROGRAM_NAME, SEASON_NAMES, seasonOf } from "@/lib/program";
 import { signedUrl } from "@/lib/storage";
 import { formatMonthDay, formatTimeRange, now, programMonth, timeAgo, zonedParts } from "@/lib/time";
@@ -50,6 +51,9 @@ export default async function WelcomePage() {
   const firstPage = thisMonth.blueprint_pages[0]?.page;
 
   const [one] = await sql<{ choice: string }[]>`select choice from one_things where member_id = ${me.id} and month = ${month}`;
+
+  // Her room with Leah: what's waiting for her there, if anything.
+  const [roomTasks, roomNew] = await Promise.all([openTasks(me.id), roomUnread(me)]);
 
   // Three small tiles
   const [latestPost] = await sql<{ first_name: string; body: string; anonymous: boolean; created_at: Date; replies: number; room: string }[]>`
@@ -193,6 +197,31 @@ export default async function WelcomePage() {
       </div>
 
       {showGuide && <FirstVisitGuide calendarLinks={calendarLinks} done={done} />}
+
+      {(roomTasks.length > 0 || roomNew > 0) && (
+        <section className="card room-welcome" aria-labelledby="room-welcome">
+          <div>
+            <p className="label" id="room-welcome">
+              My Room
+            </p>
+            <h2 className="card-title">
+              {roomTasks.length ? (roomTasks.length === 1 ? "One thing from Leah to work on." : `${roomTasks.length} things from Leah to work on.`) : "Leah added something to your room."}
+            </h2>
+            {roomTasks.length > 0 && (
+              <ul className="room-welcome-list">
+                {roomTasks.slice(0, 5).map((t) => (
+                  <li key={t.id}>{t.title}</li>
+                ))}
+                {roomTasks.length > 5 && <li className="meta">and {roomTasks.length - 5} more</li>}
+              </ul>
+            )}
+          </div>
+          <Link className="btn btn--primary" href="/room">
+            <Icon name="room" />
+            Open my room
+          </Link>
+        </section>
+      )}
 
       <section className="card" aria-labelledby="one-thing">
         <div className="section-head" style={{ marginBottom: 16 }}>

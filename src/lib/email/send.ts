@@ -14,7 +14,8 @@ export type EmailKind =
   | "private_message"
   | "password"
   | "course_invitation"
-  | "course_ready";
+  | "course_ready"
+  | "room";
 
 export type OutgoingEmail = {
   to: string;

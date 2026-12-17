@@ -344,6 +344,40 @@ export function privateLineEmail(p: { toFirstName: string; fromName: string; toL
   };
 }
 
+/**
+ * My Room. To her: Leah added something, with its title. To Leah: who added or answered. Only the
+ * title travels; what's inside stays in the Lounge.
+ */
+export function roomEmail(p: { toFirstName: string; fromName: string; toLeah: boolean; what: "added" | "answered"; title: string; isTask?: boolean; href: string }): Rendered {
+  const title = p.title.slice(0, 140);
+  const line = p.toLeah
+    ? p.what === "answered"
+      ? `${p.fromName} answered in her room: “${title}”.`
+      : `${p.fromName} added to her room: “${title}”.`
+    : p.what === "answered"
+      ? `Hi ${p.toFirstName}, Leah answered in your room: “${title}”.`
+      : `Hi ${p.toFirstName}, Leah ${p.isTask ? "left you something to work on" : "added something to your room"}: “${title}”.`;
+  const subject = p.toLeah
+    ? p.what === "answered"
+      ? `${p.fromName} answered in her room`
+      : `${p.fromName} added to her room`
+    : p.what === "answered"
+      ? "Leah answered in your room"
+      : p.isTask
+        ? "Something from Leah to work on"
+        : "Leah added something to your room";
+  return {
+    subject,
+    html: layout({
+      heading: p.toLeah ? `From ${p.fromName}'s room.` : "In your room.",
+      bodyHtml: para(esc(line)),
+      button: { text: p.toLeah ? "Open her room" : "Open your room", href: p.href },
+      footerNote: p.toLeah ? "Only you and she can see her room." : "Only you and Leah can see your room.",
+    }),
+    text: textBlock([line, p.href]),
+  };
+}
+
 export type FridaySummaryData = {
   firstName: string;
   monthName: string;

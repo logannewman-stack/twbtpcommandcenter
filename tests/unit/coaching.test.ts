@@ -22,7 +22,7 @@ describe("who has a private line with Leah", () => {
 describe("the walkthrough for coaching and groups", () => {
   it("shows a coaching client her line and her group, before her account", () => {
     const stops = tourFor({ role: "client", firstName: "Kelly", hasLine: true, group: { id: "g1", name: "Spring Mastermind" } });
-    expect(stops.map((s) => s.key)).toEqual(["hello", "courses", "lesson", "line", "group", "account"]);
+    expect(stops.map((s) => s.key)).toEqual(["hello", "courses", "lesson", "room", "line", "group", "account"]);
     expect(stops.find((s) => s.key === "group")?.href).toBe("/groups/g1");
     expect(stops.find((s) => s.key === "line")?.body).toContain("coaching");
   });

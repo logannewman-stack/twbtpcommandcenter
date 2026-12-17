@@ -31,6 +31,16 @@ function lineStop(who: TourWho): TourStop {
   };
 }
 
+function roomStop(): TourStop {
+  return {
+    key: "room",
+    href: "/room",
+    icon: "room",
+    title: "My Room",
+    body: "A room of your own with Leah. Plans, worksheets and videos she shares with you land here, with a Done box on anything to work on. Only you and Leah can see it.",
+  };
+}
+
 function groupStop(group: { id: string; name: string }): TourStop {
   return {
     key: "group",
@@ -116,6 +126,7 @@ function loungeTour(who: TourWho): TourStop[] {
       body: "Get to know each other fast. The charts fill in as everyone answers Get to Know Me, and each woman has her own card.",
     },
   ];
+  stops.push(roomStop());
   if (who.hasLine ?? who.level === "concierge") stops.push(lineStop(who));
   if (who.group) stops.push(groupStop(who.group));
   if (who.hasCourses) {
@@ -163,6 +174,7 @@ function clientTour(who: TourWho): TourStop[] {
       title: "Inside a lesson",
       body: "Watch the video, read along, and download any workbook or slides. Tap I've finished this lesson when you're ready; it's just for you.",
     },
+    roomStop(),
     ...extras,
     {
       key: "account",
@@ -222,6 +234,13 @@ function deskTour(who: TourWho): TourStop[] {
       icon: "letter",
       title: "Private lines",
       body: "A private thread with each Concierge Year woman and each person you coach one on one. Only you and each of them can read it.",
+    });
+    stops.push({
+      key: "rooms",
+      href: "/rooms",
+      icon: "room",
+      title: "Rooms",
+      body: "Every woman has her own room with you. Add a plan, a worksheet, a video or something for her to work on, and see her answers, her work and what she's ticked done.",
     });
   }
   return stops;

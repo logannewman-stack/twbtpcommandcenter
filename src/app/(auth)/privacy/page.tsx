@@ -50,10 +50,14 @@ export default function PrivacyPage() {
           </p>
           <p>
             <strong>Leah&apos;s team</strong>, the few people who help her run the Lounge, see her Desk, so they can help with uploads and invitations. They never
-            see a private line, notes you share with Leah, or who wrote a post shared without a name.
+            see a private line, your room, notes you share with Leah, or who wrote a post shared without a name.
           </p>
           <p>
             <strong>A private line with Leah</strong>, part of The Concierge Year and of coaching with her, is read by you and Leah alone.
+          </p>
+          <p>
+            <strong>Your room</strong>, My Room, is yours and Leah&apos;s alone: what she shares with you there, what you add, your answers and what you tick
+            done. The other women and Leah&apos;s team never see it. Its emails only give a title.
           </p>
           <p>
             <strong>A group</strong> you&apos;re in is read only by the people in it, Leah and her team. Nothing written in a group shows up anywhere else.

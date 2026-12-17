@@ -2600,6 +2600,241 @@ details.card.disclosure[open] > summary::after {
   flex: none;
 }
 
+/* ---- My Room ------------------------------------------------------------------------------ */
+
+.room-hero-count {
+  margin: 14px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 20px;
+  color: var(--gold-light);
+}
+.room-head {
+  align-items: center;
+}
+.room-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.room-edit {
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+.room-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.room-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+.room-file-name svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.room-section {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 26px;
+  color: var(--navy);
+  margin: 0 0 12px;
+}
+.room-items,
+.room-replies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.room-item {
+  background: var(--paper);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-margin-top: 90px;
+}
+.room-item--leah {
+  background: linear-gradient(170deg, #fbf5ea, var(--paper) 60%);
+  border-color: #eadcc0;
+}
+.room-item--task:not(.is-done) {
+  border-left: 3px solid var(--gold);
+}
+.room-item.is-done .room-item-title {
+  color: var(--muted);
+}
+.room-item-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--navy);
+}
+.room-item-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.room-item-title {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 23px;
+  line-height: 1.2;
+  color: var(--navy);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.room-item-body p {
+  margin: 0 0 10px;
+}
+.room-item-body p:last-child {
+  margin-bottom: 0;
+}
+.room-done {
+  min-height: var(--tap);
+  padding: 0;
+  align-items: center;
+  font-size: 14px;
+  flex: none;
+}
+.room-video {
+  margin: 4px 0;
+}
+.room-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ivory);
+  color: var(--navy);
+  text-decoration: none;
+  font-size: 14.5px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.room-attach:hover {
+  background: var(--gold-pale);
+  border-color: var(--gold-light);
+}
+.room-attach svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.room-attach-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-image {
+  align-self: flex-start;
+  display: block;
+  max-width: min(100%, 420px);
+}
+.room-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+}
+.room-replies {
+  gap: 10px;
+  margin-top: 4px;
+  padding-left: 14px;
+  border-left: 2px solid var(--line-soft);
+}
+.room-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ivory);
+}
+.room-reply--leah {
+  background: linear-gradient(170deg, #f6ecda, var(--gold-pale));
+}
+.room-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px -12px -6px;
+}
+.room-item-actions > form {
+  flex: 1 1 100%;
+  margin: 0 12px;
+}
+.room-reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.room-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.room-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+}
+.room-facts > div + div {
+  border-top: 1px solid var(--line-soft);
+}
+.room-facts dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.room-facts dd {
+  margin: 0;
+  color: var(--navy);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.room-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-left: 3px solid var(--gold);
+}
+.room-welcome > div {
+  flex: 1 1 320px;
+}
+.room-welcome-list {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--navy);
+}
+.room-welcome-list li + li {
+  margin-top: 4px;
+}
+
 /* ---- Welcome ------------------------------------------------------------------------------ */
 
 .welcome-head .topline {
