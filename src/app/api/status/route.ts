@@ -92,11 +92,12 @@ export async function GET() {
       detail: "Connect Supabase in Vercel, Storage, then redeploy. The preview turns itself off and sign in turns on.",
     });
   }
+  const lastEmail = emailOk && dbOk && !demo ? await lastEmailNote() : null;
   invite.push({
     name: "Email",
-    ok: emailOk || !live,
+    ok: (emailOk && !lastEmail?.failed) || !live,
     detail: emailOk
-      ? "Sending through Resend."
+      ? `Sending through Resend.${lastEmail ? ` ${lastEmail.note}` : ""}`
       : live
         ? "Set RESEND_API_KEY in Vercel: the same key as the landing page (project leahlanding1). Until then, use Copy join link in People and invitations."
         : "Printed to the terminal (local preview).",
@@ -195,4 +196,36 @@ export async function GET() {
     status: canLook ? 200 : 503,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+const EMAIL_KINDS: Record<string, string> = {
+  invitation: "an invitation",
+  course_invitation: "a course invitation",
+  password: "a password link",
+  sign_in: "a sign in link",
+};
+
+function ago(when: Date): string {
+  const minutes = Math.max(0, Math.round((Date.now() - when.getTime()) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+/**
+ * Whether the last email actually left, so a missing invitation can be told apart from one that
+ * went to spam. Resend's own reason is shown when it refused one, with any address taken out.
+ */
+async function lastEmailNote(): Promise<{ note: string; failed: boolean } | null> {
+  const [row] = await sql<{ kind: string; sent_at: Date; provider_id: string | null; error: string | null }[]>`
+    select kind, sent_at, provider_id, error from email_log order by sent_at desc limit 1`.catch(() => []);
+  if (!row) return { note: "Nothing has been sent yet.", failed: false };
+  const what = EMAIL_KINDS[row.kind] ?? "an email";
+  if (row.error) {
+    const reason = row.error.replace(/\S+@\S+/g, "[an address]").slice(0, 200);
+    return { note: `The last one, ${what} ${ago(row.sent_at)}, did not go out. Resend said: ${reason}`, failed: true };
+  }
+  return { note: `The last one, ${what} ${ago(row.sent_at)}, was accepted by Resend.`, failed: false };
 }
