@@ -40,8 +40,6 @@ type Row = Member & {
   gtkm_filled: number;
   birthday_month: number | null;
   birthday_day: number | null;
-  scent_preferences: string | null;
-  delivery_address: string | null;
 };
 
 const GTKM_FIELDS = 14;
@@ -49,6 +47,9 @@ const GTKM_FIELDS = 14;
 export default async function DeskPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
   const me = await requireAdmin();
   const leah = isLeah(me);
+  // Leah can upload her own Blueprint too; it shows on her My Blueprint page.
+  const [mine] = leah ? await sql<{ has: boolean }[]>`select pdf_path is not null as has from blueprints where member_id = ${me.id}` : [];
+  const myBlueprint = !!mine?.has;
   const { preview } = await searchParams;
   const tz = me.time_zone;
   const today = now();
@@ -64,7 +65,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       num_nonnulls(nullif(p.city, ''), nullif(p.practice, ''), p.birthday_month, p.years_in_dentistry, nullif(p.candy, ''),
         nullif(p.coffee_order, ''), p.enneagram, nullif(p.love_language, ''), nullif(p.why_dentistry, ''), nullif(p.hardest_part, ''),
         nullif(p.ask_me_about, ''), nullif(p.hope_this_year, ''), nullif(p.perfect_saturday, ''), nullif(p.surprising_fact, '')) as gtkm_filled,
-      p.birthday_month, p.birthday_day, p.scent_preferences, p.delivery_address
+      p.birthday_month, p.birthday_day
     from members m
     left join blueprints b on b.member_id = m.id
     left join profiles p on p.member_id = m.id
@@ -143,9 +144,6 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       pages: m.blueprint_pages.map((x) => `${x.title} | ${x.page}`).join("\n"),
     };
   });
-
-  const scentRows = rows.filter((r) => r.level !== "becoming" && (r.scent_preferences || r.delivery_address));
-  const scentMissing = current.filter((r) => r.level !== "becoming" && !r.scent_preferences);
 
   // At a glance
   const sevenDays = new Date(today.getTime() - 7 * 86_400_000);
@@ -276,6 +274,12 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
                   <option value="" disabled>
                     Choose her
                   </option>
+                  {leah && (
+                    <option value={me.id}>
+                      Me, {me.first_name} {me.last_name}
+                      {myBlueprint ? " (has one)" : ""}
+                    </option>
+                  )}
                   {current.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.first_name} {r.last_name}
@@ -605,9 +609,9 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
         )}
       </section>
 
-      {/* Shared notes and scent ------------------------------------------------------------- */}
-      <div className="grid grid-2">
-        {leah && <section className="card" aria-labelledby="shared">
+      {/* Shared notes --------------------------------------------------------------------- */}
+      {leah && (
+        <section className="card" aria-labelledby="shared">
           <p className="label" id="shared">
             Notes shared with you
           </p>
@@ -625,34 +629,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           ) : (
             <p className="empty">When a woman shares a Blueprint note with you, it appears here.</p>
           )}
-        </section>}
-
-        <section className="card" aria-labelledby="scent">
-          <p className="label" id="scent">
-            Becoming Scent
-          </p>
-          {scentRows.length ? (
-            <ul className="stack-sm" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {scentRows.map((r) => (
-                <li key={r.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
-                  <p style={{ margin: 0, color: "var(--navy)", fontWeight: 500 }}>
-                    {r.first_name} {r.last_name} <span className="meta small">{levelLabel(r.level, true)}</span>
-                  </p>
-                  {r.scent_preferences && <p style={{ margin: "4px 0 0", whiteSpace: "pre-wrap" }}>{r.scent_preferences}</p>}
-                  {r.delivery_address && (
-                    <p className="small" style={{ margin: "4px 0 0", whiteSpace: "pre-wrap" }}>
-                      {r.delivery_address}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty">No answers yet.</p>
-          )}
-          {scentMissing.length > 0 && <p className="small">Still to answer: {scentMissing.map((r) => r.first_name).join(", ")}.</p>}
         </section>
-      </div>
+      )}
 
       {/* Members --------------------------------------------------------------------------- */}
       <section aria-labelledby="members" className="stack-sm">

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { isLeah, requireAdmin } from "@/lib/auth";
 import { makeBuddyGroups } from "@/lib/buddies";
 import { randomToken } from "@/lib/crypto";
 import { sql } from "@/lib/db";
@@ -36,9 +36,12 @@ async function readPdf(file: FormDataEntryValue | null): Promise<Buffer | null> 
 // Blueprints ------------------------------------------------------------------------------------
 
 export async function uploadBlueprint(_prev: DeskState, form: FormData): Promise<DeskState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const member = await getMember(String(form.get("member_id") ?? ""));
   if (!member) return { error: "Choose the woman this Blueprint is for." };
+  // Her own, or one of the women's. Leah's own lands on her My Blueprint page, with no email.
+  const own = member.id === me.id && isLeah(me);
+  if (member.role !== "member" && !own) return { error: "Choose the woman this Blueprint is for." };
 
   let pdf: Buffer | null;
   try {
@@ -88,8 +91,8 @@ export async function uploadBlueprint(_prev: DeskState, form: FormData): Promise
     }
   }
 
-  let message = "Saved.";
-  if (pdf && form.get("notify") === "on" && (await wantsEmail(member.id, "blueprint_ready"))) {
+  let message = own ? "Saved. Yours is on your My Blueprint page." : "Saved.";
+  if (!own && pdf && form.get("notify") === "on" && (await wantsEmail(member.id, "blueprint_ready"))) {
     const sent = await sendEmail({
       to: member.email,
       memberId: member.id,

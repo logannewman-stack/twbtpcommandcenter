@@ -43,14 +43,3 @@ export async function deleteNote(id: string) {
   await sql`delete from notes where id = ${id} and member_id = ${me.id}`;
   revalidatePath("/blueprint");
 }
-
-export async function saveScentIntake(form: FormData) {
-  const me = await requireWriter();
-  if (me.level === "becoming") return;
-  const prefs = z.string().trim().max(1000).parse(form.get("scent_preferences") ?? "");
-  const address = z.string().trim().max(500).parse(form.get("delivery_address") ?? "");
-  await sql`
-    insert into profiles (member_id, scent_preferences, delivery_address) values (${me.id}, ${prefs}, ${address})
-    on conflict (member_id) do update set scent_preferences = excluded.scent_preferences, delivery_address = excluded.delivery_address, updated_at = now()`;
-  revalidatePath("/blueprint");
-}

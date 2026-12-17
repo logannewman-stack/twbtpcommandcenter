@@ -394,6 +394,8 @@ moment to fix the assessment's results email that failed to send earlier (that c
 - [ ] Set the recurring Zoom link in Leah's Desk (Set session dates and links).
 - [ ] Load the Library PDFs (step 1) and look through the Library as a Becoming Year member and as a Leadership Legacy member.
 - [ ] Upload each woman's Blueprint from Leah's Desk as it is ready.
+- [ ] Upload Leah's own Blueprint the same way (choose "Me" at the top of the list). It shows on her My Blueprint page
+      and sends no email. To show it to the women too, use Rooms, Share with several women, Everyone in the Lounge.
 - [ ] Subscribe to your own calendar feed in Google, Apple and Outlook and check all twelve sessions.
 - [ ] Run one real test checkout end to end, then refund it.
 - [ ] Leah reads and approves the privacy page (`/lounge/privacy`).
@@ -406,7 +408,7 @@ moment to fix the assessment's results email that failed to send earlier (that c
   "You, without your name"; others see "A friend at the Table", and her replies and reactions in her own thread show as "the author".
   `LEAH_SEES_ANONYMOUS_NAMES` in `src/lib/community.ts` lets Leah see the name (the spec's suggested answer).
 - "Hardest part" answers appear only when marked anonymous, only once there are at least three, never beside a name.
-- Her level, scores, Blueprint, private notes, email address and Becoming Scent answers are never shown to other women.
+- Her level, scores, Blueprint, private notes and email address are never shown to other women.
 - Leah's view of a woman's year leaves out every note she has not shared, and counts posts without her name only where
   `LEAH_SEES_ANONYMOUS_NAMES` is on. The browser tests check a kept note never reaches Leah's page.
 - Hold in My Heart never appears in email beyond "New post in Hold in My Heart".
@@ -433,7 +435,6 @@ What is built today, and what each answer would change:
 | Access after the year | Automatic: read only for 90 days from January 1, 2028, then download only. Leah can also set Alumna by hand | Change `READ_ONLY_DAYS` in `src/lib/lifecycle.ts` |
 | Photo size | 10 MB, resized to 2000px | One constant in `src/lib/images.ts` |
 | Concierge Access | A private line: a thread only she and Leah can read, with a gentle email to the other side | Nothing to change |
-| Becoming Scent | Intake card in My Blueprint (scents she loves, delivery address), Leah sees answers in Leah's Desk | Edit the two questions |
 | Monthly cost | See below | |
 
 Rough monthly cost at 21 members (check current prices before signing up): Vercel Pro about $20 (hourly crons need it),

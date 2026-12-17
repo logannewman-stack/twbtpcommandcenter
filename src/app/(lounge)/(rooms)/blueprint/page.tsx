@@ -13,7 +13,6 @@ import { YearStrip } from "@/components/YearStrip";
 import { StatementEditor } from "./StatementEditor";
 import { Notes } from "./Notes";
 import { RetakeReminder } from "./RetakeReminder";
-import { saveScentIntake } from "@/app/actions/member";
 
 export const metadata: Metadata = { title: "My Blueprint" };
 
@@ -31,8 +30,6 @@ export default async function BlueprintPage() {
     from assessments where member_id = ${me.id} order by taken_at asc`;
   const notes = await sql<{ id: string; month: number; body: string; shared_with_leah: boolean; updated_at: Date }[]>`
     select id, month, body, shared_with_leah, updated_at from notes where member_id = ${me.id} order by updated_at desc`;
-  const [profile] = await sql<{ scent_preferences: string | null; delivery_address: string | null }[]>`
-    select scent_preferences, delivery_address from profiles where member_id = ${me.id}`;
 
   const first = assessments[0] ?? null;
   const latest = assessments.length > 1 ? assessments[assessments.length - 1] : null;
@@ -226,29 +223,6 @@ export default async function BlueprintPage() {
         </section>
       </div>
 
-      {me.level !== "becoming" && (
-        <section className="card" aria-labelledby="scent">
-          <p className="label" id="scent">
-            Your Becoming Scent
-          </p>
-          <p>Leah is having a scent made just for you. Tell her a little about what you love, and where to send it. Only Leah sees this.</p>
-          <form action={saveScentIntake} className="form-grid form-grid-2">
-            <label className="field">
-              <span>Scents you love</span>
-              <textarea name="scent_preferences" defaultValue={profile?.scent_preferences ?? ""} placeholder="Fresh and green, warm vanilla, something like a garden after rain…" />
-            </label>
-            <label className="field">
-              <span>Where should we send it?</span>
-              <textarea name="delivery_address" defaultValue={profile?.delivery_address ?? ""} autoComplete="street-address" />
-            </label>
-            <div>
-              <button className="btn btn--primary" type="submit" disabled={!writable}>
-                Save for Leah
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
 
     </div>
   );

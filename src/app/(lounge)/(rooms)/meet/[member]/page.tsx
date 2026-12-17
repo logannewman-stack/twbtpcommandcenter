@@ -41,7 +41,7 @@ export default async function MemberCard({ params }: { params: Promise<{ member:
   const me = await requireMember();
   const { member } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(member)) notFound();
-  // Only the shared answers. Never her level, email, scent intake or an anonymous "hardest part".
+  // Only the shared answers. Never her level, email or an anonymous "hardest part".
   const [m] = await sql<{ id: string; first_name: string; last_name: string; photo_path: string | null }[]>`
     select id, first_name, last_name, photo_path from members
     where id = ${member} and role = 'member' and status in ('invited', 'active', 'alumna')`;

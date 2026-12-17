@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             <strong>The other women</strong> see your Get to Know Me answers, your posts, replies and Wall items, and your Book Club action if you choose to share it.
           </p>
           <p>
-            <strong>They never see</strong> your level, your scores or Blueprint, your private notes, your email address, your Becoming Scent answers, or who wrote a post shared
+            <strong>They never see</strong> your level, your scores or Blueprint, your private notes, your email address, or who wrote a post shared
             without a name. If you keep your &ldquo;hardest part&rdquo; answer anonymous, it only appears among at least two others, never beside your name.
           </p>
           <p>

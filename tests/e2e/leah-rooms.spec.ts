@@ -12,6 +12,7 @@ test.afterAll(async () => {
   // Leave the sample women as the other tests expect them.
   await db`update members set team = false where lower(email) = ${SAM}`;
   await db`delete from room_items where member_id in (select id from members where lower(email) in (${JENNA}, ${MARIA}))`;
+  await db`delete from blueprints where member_id in (select id from members where lower(email) = ${LEAH})`;
 });
 
 test("each woman has her own room: Leah fills it, she works in it, and nobody else can see it", async ({ page, browser }) => {
@@ -186,4 +187,42 @@ test("Leah uploads a PDF once and shares it into several rooms; each woman gets 
   const again = await maria.locator(".room-item", { hasText: "January reading" }).locator(".room-attach").getAttribute("href");
   expect((await maria.request.get(again!)).status()).toBe(200);
   expect(copyProblems(await maria.locator("body").innerText())).toEqual([]);
+});
+
+test("Leah uploads her own Blueprint, it lands on her My Blueprint page, and the Becoming Scent is gone", async ({ page, browser }) => {
+  const [leah] = await db<{ id: string }[]>`select id from members where lower(email) = ${LEAH}`;
+  await signIn(page, LEAH);
+  await page.goto("/lounge/desk");
+  await expect(page.getByText("Becoming Scent")).toHaveCount(0);
+
+  await page.locator("summary", { hasText: "Upload a Blueprint" }).click();
+  const form = page.locator("details", { hasText: "Upload a Blueprint" }).locator("form");
+  const who = form.getByLabel("Who is it for?");
+  await expect(who.locator("option", { hasText: /^Me, Leah/ })).toHaveCount(1);
+  await who.selectOption(leah.id);
+  await form.locator("input[name=pdf]").setInputFiles({ name: "My Blueprint.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a tiny test file\n") });
+  await form.getByRole("button", { name: "Save her Blueprint" }).click();
+  await expect(page.getByText("Saved. Yours is on your My Blueprint page.").first()).toBeVisible();
+  // No "Blueprint ready" email to herself.
+  expect(await db`select 1 from email_log where member_id = ${leah.id} and kind = 'blueprint_ready'`).toHaveLength(0);
+
+  // Her own page has it, ready to open and download.
+  await page.goto("/lounge/blueprint");
+  const download = page.getByRole("link", { name: "Download" }).first();
+  await expect(download).toBeVisible();
+  expect((await page.request.get((await download.getAttribute("href"))!)).status()).toBe(200);
+  await expect(page.getByText("Becoming Scent")).toHaveCount(0);
+
+  // The women's lists stay the women's: Leah is not one of the twenty.
+  await page.goto("/lounge/desk/women");
+  await expect(page.locator(".pr-list").first()).toContainText("Jenna Morales");
+  await expect(page.locator(".pr-list").first()).not.toContainText("Leah Roling");
+
+  // And no woman is asked about a scent any more.
+  const jenna = await browser.newPage();
+  await signIn(jenna, JENNA);
+  await jenna.goto("/lounge/blueprint");
+  await expect(jenna.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(jenna.getByText(/scent/i)).toHaveCount(0);
+  expect(copyProblems(await jenna.locator("body").innerText())).toEqual([]);
 });
