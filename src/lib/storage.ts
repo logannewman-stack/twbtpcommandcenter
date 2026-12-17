@@ -152,6 +152,9 @@ const TYPES: Record<string, string> = {
   txt: "text/plain; charset=utf-8",
   csv: "text/csv; charset=utf-8",
   zip: "application/zip",
+  heic: "image/heic",
+  rtf: "application/rtf",
+  epub: "application/epub+zip",
 };
 
 export function contentTypeFor(key: string): string {

@@ -163,8 +163,11 @@ group. **Rename or close** a group from the same list; closing it takes it away 
 
 Every woman (Lounge women at every level, coaching and course clients too) has her own room with Leah, under **My Room** in
 her menu, titled with her name. Leah opens **Rooms** in her menu, or **Her room** on a woman's year, and adds whatever she
-likes: a note, a link (YouTube, Vimeo, Loom and Wistia links play right there), a file sent straight to storage,
-or **something for her to work on**, which sits at the top of the room with a Done box. The woman answers on anything, with
+likes: a note, a link (YouTube, Vimeo, Loom and Wistia links play right there), files (PDFs, Word, Excel, slides,
+pictures, audio, video, several at once, picked or dropped, sent straight to storage), or **something for her to work on**,
+which sits at the top of the room with a Done box. **Share with several women** at the top of Rooms puts the same thing in
+every room Leah ticks (or everyone in the Lounge at once): the file is stored once under `rooms/shared/`, each woman gets her
+own copy to answer on and tick done, and taking it out of one room leaves it in the others. The woman answers on anything, with
 words or a file, adds her own work, and ticks things done. Leah's view of a room also shows her practice at a glance (name,
 city, years in dentistry, level, when she last came in) and her work there (to work on, done, what she's added), with links
 to her year and her Get to Know Me. Welcome shows a woman what's waiting for her in her room.
@@ -172,7 +175,8 @@ to her year and her Get to Know Me. Welcome shows a woman what's waiting for her
 Only Leah and the woman can open a room: not Leah's team, not the other women, not the Supabase web API (row level
 security, like every table). One email per burst: the first thing added in an hour sends an email with just the title, the
 rest wait in the room. A woman who hasn't joined yet isn't emailed; her room is ready when she comes in. Tables:
-`room_items`, `room_replies` (`db/migrations/008_rooms.sql`); files live under `rooms/<her id>/` in private storage.
+`room_items`, `room_replies`, `room_files` (`db/migrations/008_rooms.sql`, `009_room_files.sql`); files live under
+`rooms/<her id>/` (or `rooms/shared/`) in private storage, and a file is deleted only when no room points at it anymore.
 
 ## Leah's team
 

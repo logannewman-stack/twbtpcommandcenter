@@ -2623,21 +2623,67 @@ details.card.disclosure[open] > summary::after {
 }
 .room-file {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  margin: 0 -12px;
+  border: 1.5px dashed transparent;
+  border-radius: 14px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.room-file.is-over {
+  border-color: var(--gold-light);
+  background: rgba(239, 227, 204, 0.4);
+}
+.room-file-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
-.room-file-name {
-  display: inline-flex;
-  align-items: center;
+.room-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  color: var(--navy);
-  overflow-wrap: anywhere;
 }
-.room-file-name svg {
+.room-file-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--navy);
+}
+.room-file-list li svg {
   width: 16px;
   height: 16px;
   flex: none;
+}
+.room-file-list li.is-error {
+  color: var(--body);
+}
+.room-file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room-choose {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.room-choose-group {
+  display: flex;
+  flex-direction: column;
+}
+.room-choose-group .check {
+  min-height: 40px;
+  padding: 6px 0;
 }
 .room-section {
   font-family: var(--serif);
@@ -2715,6 +2761,11 @@ details.card.disclosure[open] > summary::after {
 }
 .room-video {
   margin: 4px 0;
+}
+.room-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .room-attach {
   display: inline-flex;

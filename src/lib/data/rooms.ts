@@ -16,6 +16,8 @@ export type RoomReply = {
   created_at: Date;
 };
 
+export type RoomFile = { id: string; item_id: string; file_path: string; file_name: string; size_bytes: number | null };
+
 export type RoomItem = {
   id: string;
   member_id: string;
@@ -24,12 +26,11 @@ export type RoomItem = {
   title: string;
   body: string;
   link: string | null;
-  file_path: string | null;
-  file_name: string | null;
   done_at: Date | null;
   read_at: Date | null;
   created_at: Date;
   updated_at: Date;
+  files: RoomFile[];
   replies: RoomReply[];
 };
 
@@ -47,25 +48,45 @@ export async function roomHolder(memberId: string): Promise<Member | undefined> 
 
 /** Her room: what's still to do first, in the order Leah gave it, then everything else, newest first. */
 export async function roomItems(memberId: string): Promise<RoomItem[]> {
-  const items = await sql<Omit<RoomItem, "replies">[]>`
+  const items = await sql<Omit<RoomItem, "replies" | "files">[]>`
     select * from room_items where member_id = ${memberId}
     order by (is_task and done_at is null) desc,
              case when is_task and done_at is null then created_at end asc,
              created_at desc`;
   if (!items.length) return [];
-  const replies = await sql<RoomReply[]>`
-    select * from room_replies where item_id = any(${items.map((i) => i.id)}::uuid[]) order by created_at`;
-  return items.map((i) => ({ ...i, replies: replies.filter((r) => r.item_id === i.id) }));
+  const ids = items.map((i) => i.id);
+  const [replies, files] = await Promise.all([
+    sql<RoomReply[]>`select * from room_replies where item_id = any(${ids}::uuid[]) order by created_at`,
+    sql<RoomFile[]>`select id, item_id, file_path, file_name, size_bytes from room_files where item_id = any(${ids}::uuid[]) order by sort, created_at`,
+  ]);
+  return items.map((i) => ({ ...i, files: files.filter((f) => f.item_id === i.id), replies: replies.filter((r) => r.item_id === i.id) }));
 }
 
 /** One item with the room it sits in. */
-export async function roomItem(itemId: string): Promise<{ id: string; member_id: string; from_leah: boolean; is_task: boolean; title: string; file_path: string | null } | undefined> {
+export async function roomItem(itemId: string): Promise<{ id: string; member_id: string; from_leah: boolean; is_task: boolean; title: string } | undefined> {
   if (!isId(itemId)) return undefined;
-  const [i] = await sql<{ id: string; member_id: string; from_leah: boolean; is_task: boolean; title: string; file_path: string | null }[]>`
-    select i.id, i.member_id, i.from_leah, i.is_task, i.title, i.file_path
+  const [i] = await sql<{ id: string; member_id: string; from_leah: boolean; is_task: boolean; title: string }[]>`
+    select i.id, i.member_id, i.from_leah, i.is_task, i.title
     from room_items i join members m on m.id = i.member_id
     where i.id = ${itemId} and ${roomHolders()}`;
   return i;
+}
+
+/** Of these stored files, the ones nothing in any room points at anymore (safe to delete). */
+export async function unusedRoomFiles(paths: string[]): Promise<string[]> {
+  if (!paths.length) return [];
+  const used = await sql<{ p: string }[]>`
+    select file_path as p from room_files where file_path = any(${paths})
+    union select file_path from room_replies where file_path = any(${paths})`;
+  const keep = new Set(used.map((u) => u.p));
+  return [...new Set(paths)].filter((p) => !keep.has(p));
+}
+
+/** Everyone with a room, for Leah's "share with several women" list. */
+export async function roomHolderList(): Promise<{ id: string; first_name: string; last_name: string; role: "member" | "client"; status: string }[]> {
+  return sql<{ id: string; first_name: string; last_name: string; role: "member" | "client"; status: string }[]>`
+    select m.id, m.first_name, m.last_name, m.role, m.status from members m where ${roomHolders()}
+    order by (m.role = 'member') desc, m.first_name, m.last_name`;
 }
 
 /** New in the room for the menu badge: Leah's additions for her, or the women's for Leah. */

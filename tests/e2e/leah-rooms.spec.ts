@@ -11,7 +11,7 @@ const SAM = "sam.team@example.org"; // made one of Leah's team for the last chec
 test.afterAll(async () => {
   // Leave the sample women as the other tests expect them.
   await db`update members set team = false where lower(email) = ${SAM}`;
-  await db`delete from room_items where member_id in (select id from members where lower(email) = ${JENNA})`;
+  await db`delete from room_items where member_id in (select id from members where lower(email) in (${JENNA}, ${MARIA}))`;
 });
 
 test("each woman has her own room: Leah fills it, she works in it, and nobody else can see it", async ({ page, browser }) => {
@@ -35,14 +35,20 @@ test("each woman has her own room: Leah fills it, she works in it, and nobody el
   await add.getByLabel("Title", { exact: true }).fill("Your first 90 days");
   await add.getByLabel("Your note").fill("Start with the three numbers you watch every Monday.\n\nBring them on Friday.");
   await add.getByLabel("A link").fill("https://youtu.be/dQw4w9WgXcQ");
-  await add.locator("input[type=file]").setInputFiles({ name: "Friday plan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a tiny test file\n") });
-  await expect(add.getByText("Friday plan.pdf")).toBeVisible();
+  // Two files in one go: a PDF and a Word document.
+  await add.locator("input[type=file]").setInputFiles([
+    { name: "Friday plan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a tiny test file\n") },
+    { name: "Numbers worksheet.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("PK a tiny test file") },
+  ]);
+  await expect(add.locator(".room-file-list li", { hasText: "Friday plan.pdf" }).getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect(add.locator(".room-file-list li", { hasText: "Numbers worksheet.docx" }).getByRole("button", { name: "Remove" })).toBeVisible();
   await add.getByLabel("Something for her to work on").check();
   await expect(add.getByLabel(/Email Jenna that it's there/)).toBeChecked();
   await add.getByRole("button", { name: "Add", exact: true }).click();
   const task = page.locator(".room-item", { hasText: "Your first 90 days" });
   await expect(task).toBeVisible();
   await expect(task.locator(".room-attach", { hasText: "Friday plan" })).toBeVisible();
+  await expect(task.locator(".room-attach", { hasText: "Numbers worksheet" })).toBeVisible();
   await expect(task.locator("iframe")).toHaveCount(1);
 
   // A second thing right after: still only one email, so a busy afternoon doesn't fill her inbox.
@@ -134,4 +140,50 @@ test("each woman has her own room: Leah fills it, she works in it, and nobody el
   await her.locator(".room-item", { hasText: "My numbers, week one" }).getByRole("button", { name: "Take out" }).click();
   await her.locator(".room-item", { hasText: "My numbers, week one" }).getByRole("button", { name: "Yes, take it out" }).click();
   await expect(her.locator(".room-item", { hasText: "My numbers, week one" })).toHaveCount(0);
+});
+
+test("Leah uploads a PDF once and shares it into several rooms; each woman gets her own copy", async ({ page, browser }) => {
+  const [jenna] = await db<{ id: string }[]>`select id from members where lower(email) = ${JENNA}`;
+  await signIn(page, LEAH);
+  await page.goto("/lounge/rooms");
+  await page.getByRole("button", { name: "Share with several women" }).click();
+  const share = page.getByRole("form", { name: "Share with several women" });
+  await share.getByLabel("Jenna Morales").check();
+  await share.getByLabel("Maria Santos").check();
+  await expect(share.getByText("2 chosen")).toBeVisible();
+  await share.getByLabel("Title", { exact: true }).fill("January reading");
+  await share.locator("input[type=file]").setInputFiles({ name: "January reading.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% shared test file\n") });
+  await expect(share.locator(".room-file-list li", { hasText: "January reading.pdf" }).getByRole("button", { name: "Remove" })).toBeVisible();
+  await share.getByLabel(/Something for them to work on/).check();
+  expect(copyProblems(await page.locator("body").innerText())).toEqual([]);
+  await share.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("form", { name: "Share with several women" })).toHaveCount(0);
+  await expect
+    .poll(async () => (await db`select 1 from room_items i join room_files f on f.item_id = i.id where i.title = 'January reading'`).length)
+    .toBe(2);
+  // Stored once, in the shared folder.
+  const paths = await db<{ file_path: string }[]>`select distinct f.file_path from room_files f join room_items i on i.id = f.item_id where i.title = 'January reading'`;
+  expect(paths).toHaveLength(1);
+  expect(paths[0].file_path).toMatch(/^rooms\/shared\//);
+
+  // Maria finds it in her room, to work on, and it opens.
+  const maria = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await signIn(maria, MARIA);
+  await maria.goto("/lounge/room");
+  const hers = maria.locator(".room-item", { hasText: "January reading" });
+  await expect(hers).toBeVisible();
+  await expect(hers.getByText("To work on")).toBeVisible();
+  const href = await hers.locator(".room-attach", { hasText: "January reading" }).getAttribute("href");
+  expect((await maria.request.get(href!)).status()).toBe(200);
+
+  // Taking it out of Jenna's room leaves Maria's copy, file and all.
+  await page.goto(`/lounge/rooms/${jenna.id}`);
+  const inJenna = page.locator(".room-item", { hasText: "January reading" });
+  await inJenna.getByRole("button", { name: "Take out" }).click();
+  await inJenna.getByRole("button", { name: "Yes, take it out" }).click();
+  await expect(page.locator(".room-item", { hasText: "January reading" })).toHaveCount(0);
+  await maria.reload();
+  const again = await maria.locator(".room-item", { hasText: "January reading" }).locator(".room-attach").getAttribute("href");
+  expect((await maria.request.get(again!)).status()).toBe(200);
+  expect(copyProblems(await maria.locator("body").innerText())).toEqual([]);
 });

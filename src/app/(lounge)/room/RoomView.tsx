@@ -14,7 +14,7 @@ const HOURS = 6 * 3600;
 async function fileLink(path: string | null, name: string | null): Promise<{ href: string; name: string; ext: string; image: boolean } | null> {
   if (!path) return null;
   const ext = (path.split(".").pop() ?? "").toLowerCase();
-  const image = ["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext);
+  const image = ["jpg", "jpeg", "png", "gif", "webp"].includes(ext);
   const label = name || "File";
   const download = label.toLowerCase().endsWith(`.${ext}`) ? label : `${label}.${ext}`;
   return { href: await signedUrl(path, { expiresIn: HOURS, download: image ? undefined : download }), name: label, ext: ext.toUpperCase(), image };
@@ -45,7 +45,7 @@ function FileChip({ f }: { f: { href: string; name: string; ext: string; image: 
 export async function RoomView({ items, viewerIsLeah, her, now, tz, readOnly }: { items: RoomItem[]; viewerIsLeah: boolean; her: Her; now: Date; tz: string; readOnly: boolean }) {
   const files = await Promise.all(
     items.map(async (i) => ({
-      item: await fileLink(i.file_path, i.file_name),
+      item: (await Promise.all(i.files.map((x) => fileLink(x.file_path, x.file_name)))).filter((x) => x !== null),
       replies: await Promise.all(i.replies.map((r) => fileLink(r.file_path, r.file_name))),
     })),
   );
@@ -92,7 +92,13 @@ export async function RoomView({ items, viewerIsLeah, her, now, tz, readOnly }: 
             <span className="room-attach-name">{i.link.replace(/^https?:\/\/(www\.)?/i, "").slice(0, 70)}</span>
           </a>
         ) : null}
-        {f.item && <FileChip f={f.item} />}
+        {f.item.length > 0 && (
+          <div className="room-files">
+            {f.item.map((x, k) => (
+              <FileChip key={k} f={x} />
+            ))}
+          </div>
+        )}
 
         {i.replies.length > 0 && (
           <ol className="room-replies" aria-label="Answers">
