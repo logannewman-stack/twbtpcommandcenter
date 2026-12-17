@@ -43,3 +43,12 @@ test("the deploy brings in Leah's member list once, at each woman's level, and e
     await db`update settings set value = ${db.json(original as never)} where key = ${MEMBER_LIST_SETTING}`;
   }
 });
+
+test("every table is closed to Supabase's own web API, while the Lounge still reads and writes", async () => {
+  const open = await db<{ relname: string }[]>`
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity`;
+  expect(open.map((r) => r.relname)).toEqual([]);
+  const [{ count }] = await db<{ count: number }[]>`select count(*)::int as count from members`;
+  expect(count).toBeGreaterThan(0);
+});

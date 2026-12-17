@@ -18,5 +18,25 @@ export async function runMigrations(sql: Sql, log: (line: string) => void = cons
     });
     log(`Applied ${f}`);
   }
+  await lockPublicTables(sql);
   log("Migrations up to date.");
+}
+
+/**
+ * Supabase also publishes every table in the public schema through its own web API, open to
+ * anyone holding the project's public key. Row level security with no rules closes that door on
+ * every table, new ones included, since this runs after each migration. The Lounge itself is not
+ * affected: it connects as the account that owns the tables, which these rules never stop.
+ */
+async function lockPublicTables(sql: Sql): Promise<void> {
+  await sql.unsafe(`
+    do $$
+    declare t record;
+    begin
+      for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity loop
+        execute format('alter table public.%I enable row level security', t.relname);
+      end loop;
+    end $$;
+  `);
 }
