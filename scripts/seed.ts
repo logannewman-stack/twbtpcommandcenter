@@ -10,6 +10,8 @@ import { connection } from "../src/lib/db-config";
 import { parseAdminEmails } from "../src/lib/env";
 import { fillSampleWomen } from "../src/lib/sample-women";
 import { attachLibraryFiles, describeLibraryFiles, LIBRARY_BLOB_PREFIX } from "../src/lib/setup/library-files";
+import { refreshDelivery } from "../src/lib/email/delivery";
+import { apartPairs, checkPeople, describePeopleCheck, peopleRows } from "../src/lib/setup/people-check";
 import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
 import { LIBRARY, seedProgram } from "../src/lib/setup/program-seed";
 import { loadEnv } from "./lib/load-env";
@@ -41,6 +43,26 @@ async function uploadLibrary(dir: string) {
     const key = await putFile(`library/${item.slug}.pdf`, await readFile(path.join(dir, name)), "application/pdf");
     await sql`update library_items set file_path = ${key} where slug = ${item.slug}`;
     console.log(`  uploaded: ${item.title}`);
+  }
+}
+
+// Where everyone stands, in numbers only (never a name or an address): who has been invited, whose
+// invitation reached an inbox, who has come in, and anyone who seems to be in twice. On Vercel it
+// first asks Resend what became of the emails it took. Never stops the deploy.
+async function peopleReport() {
+  try {
+    const key = process.env.RESEND_API_KEY;
+    if (key && process.env.VERCEL_ENV === "production") {
+      const r = await refreshDelivery(sql, key, { limit: 80, budgetMs: 45_000 });
+      console.log(
+        r.readable
+          ? `Email delivery: asked Resend about ${r.checked} ${r.checked === 1 ? "email" : "emails"}.`
+          : `Email delivery: Resend takes the emails, but this key can't read what became of them (${r.reason}).`,
+      );
+    }
+    for (const line of describePeopleCheck(checkPeople(await peopleRows(sql), await apartPairs(sql)))) console.log(line);
+  } catch (e) {
+    console.log(`People check: skipped this time (${(e as Error).message}).`);
   }
 }
 
@@ -95,6 +117,7 @@ async function main() {
   }
   if (libraryDirArg) await uploadLibrary(libraryDirArg.split("=")[1]);
   await libraryFromBlob();
+  await peopleReport();
   if (SAMPLE) {
     console.log(await fillSampleWomen(sql, { files: true }));
     console.log("Sign in as jenna.morales@example.com or leah@example.com.");

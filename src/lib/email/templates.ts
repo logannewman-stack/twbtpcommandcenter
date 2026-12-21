@@ -82,7 +82,7 @@ export function invitationEmail(p: { firstName: string; email: string; link: str
       .join("")}</ol>` +
     (p.needsAssessment
       ? para(
-          `Before our first session, please take your <a href="${esc(p.assessmentUrl)}" style="color:${NAVY}">Personal Capacity Assessment</a>. Your scores are the start of your Blueprint.`,
+          `As soon as you can, please take your <a href="${esc(p.assessmentUrl)}" style="color:${NAVY}">Personal Capacity Assessment</a> if you haven't already, so that I can prepare your Blueprint for our yearlong journey together.`,
         )
       : "") +
     para("I'm so glad you're here.<br>Leah") +
@@ -104,7 +104,9 @@ export function invitationEmail(p: { firstName: string; email: string; link: str
       "Nothing here is due. When you have five minutes, here are three easy first steps:",
       ...steps.map((s, i) => `${i + 1}. ${s}`),
       "",
-      p.needsAssessment ? `Before our first session, please take your Personal Capacity Assessment: ${p.assessmentUrl}` : null,
+      p.needsAssessment
+        ? `As soon as you can, please take your Personal Capacity Assessment if you haven't already, so that I can prepare your Blueprint for our yearlong journey together: ${p.assessmentUrl}`
+        : null,
       "",
       "I'm so glad you're here.",
       "Leah",

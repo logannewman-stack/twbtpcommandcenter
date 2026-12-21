@@ -94,6 +94,7 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
 
   let sent = 0;
   let failed = 0;
+  let firstInvites = 0;
   if (send) {
     // New people get their invitation, which lists their courses.
     for (const id of newIds) {
@@ -101,6 +102,20 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
       if (m && (await sendInvitation(m))) sent++;
       else failed++;
     }
+    // Someone already here who was never invited (she came in from the member list, say) gets hers
+    // now. Anyone who was invited before is left alone: Resend invitation is next to her name.
+    const waiting = oldIds.length
+      ? await sql<{ id: string }[]>`
+          select m.id from members m
+          where m.id = any(${oldIds}::uuid[]) and m.invited_at is null and m.status <> 'paused'
+            and not exists (select 1 from member_passwords p where p.member_id = m.id)`
+      : [];
+    for (const { id } of waiting) {
+      const m = await getMember(id);
+      if (m && (await sendInvitation(m))) firstInvites++;
+      else failed++;
+    }
+    sent += firstInvites;
     // People already here hear about any published course that's new to them.
     for (const c of courses.filter((c) => c.status === "published")) {
       if (oldIds.length) sent += (await tellPeopleAboutCourse(c.id, oldIds)).sent;
@@ -122,7 +137,8 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   } else if (send) {
     if (sent) message += ` ${sent === 1 ? "One email" : `${sent} emails`} went out${env.demo ? " (in the preview they show as sent, but nothing leaves the site)" : ""}.`;
     if (failed) message += ` ${failed === 1 ? "One invitation" : `${failed} invitations`} couldn't be sent. Use Copy join link next to their names.`;
-    if (!sent && !failed) message += " No new emails were needed.";
+    if (firstInvites) message += ` ${firstInvites === 1 ? "One of them was already here but had never been invited, so her invitation went out now" : `${firstInvites} of them were already here but had never been invited, so their invitations went out now`}.`;
+    if (!sent && !failed) message += already.length ? " No new emails went out: everyone here was invited before. To send one again, use Resend invitation next to her name." : " No new emails were needed.";
   } else if (added.length) {
     message += " Send their invitations below when you're ready.";
   }

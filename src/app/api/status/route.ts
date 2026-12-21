@@ -1,6 +1,8 @@
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
+import { deliveryReadable } from "@/lib/email/delivery";
 import { sampleWomenCount } from "@/lib/sample-women";
+import { apartPairs, checkPeople, doublesLine, invitationLine, peopleRows } from "@/lib/setup/people-check";
 import { MEMBER_LIST_SETTING, type MemberListImport } from "@/lib/setup/people-import";
 
 // A plain checklist of what the live site still needs, for whoever is setting it up.
@@ -8,7 +10,7 @@ import { MEMBER_LIST_SETTING, type MemberListImport } from "@/lib/setup/people-i
 // never a secret, an email address, or anything about the women.
 export const dynamic = "force-dynamic";
 
-type Check = { name: string; ok: boolean; detail: string; later?: boolean };
+type Check = { name: string; ok: boolean; detail: string; later?: boolean; look?: boolean };
 
 function within<T>(ms: number, p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
@@ -102,6 +104,28 @@ export async function GET() {
         ? "Set RESEND_API_KEY in Vercel: the same key as the landing page (project leahlanding1). Until then, use Copy join link in People and invitations."
         : "Printed to the terminal (local preview).",
   });
+  // Where the invitations stand, and anyone in twice: counts only.
+  if (dbOk && !demo) {
+    try {
+      const check = checkPeople(await peopleRows(sql), await apartPairs(sql));
+      const inv = invitationLine(check);
+      invite.push({ name: "Invitations", ok: inv.ok, later: !inv.ok, look: !inv.ok, detail: inv.detail });
+      const dbl = doublesLine(check);
+      invite.push({ name: "Anyone in twice", ok: dbl.ok, later: !dbl.ok, look: !dbl.ok, detail: dbl.detail });
+      const readable = emailOk ? await deliveryReadable(sql) : null;
+      if (readable && !readable.readable) {
+        invite.push({
+          name: "Delivery tracking",
+          ok: false,
+          later: true,
+          detail:
+            "Resend takes every email, but the key in Vercel can only send, so the Lounge can't see which were delivered or bounced. To turn that on: in Resend, API Keys, make a key with Full access and put it in RESEND_API_KEY in Vercel.",
+        });
+      }
+    } catch {
+      invite.push({ name: "Invitations", ok: true, later: true, detail: "Couldn't be counted just now." });
+    }
+  }
   const storageOk = env.storageProvider === "supabase" && Boolean(env.supabaseUrl && env.supabaseServiceKey);
   invite.push({
     name: "Private files",
@@ -174,7 +198,7 @@ export async function GET() {
 
   const canLook = look.every((c) => c.ok);
   const canInvite = canLook && invite.every((c) => c.ok || c.later);
-  const line = (c: Check) => `${c.ok ? "[ready]   " : c.later ? "[later]   " : "[needed]  "}${c.name}: ${c.detail}`;
+  const line = (c: Check) => `${c.ok ? "[ready]   " : c.look ? "[look]    " : c.later ? "[later]   " : "[needed]  "}${c.name}: ${c.detail}`;
   const text = [
     "The Owners' Lounge",
     demo

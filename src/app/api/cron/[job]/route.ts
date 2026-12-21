@@ -1,4 +1,6 @@
 import { safeEqual } from "@/lib/crypto";
+import { sql } from "@/lib/db";
+import { refreshDelivery } from "@/lib/email/delivery";
 import { env } from "@/lib/env";
 import { runFridaySummaries, runReplyAlerts, runSessionReminders } from "@/lib/jobs";
 import { now } from "@/lib/time";
@@ -11,6 +13,8 @@ const JOBS = {
   "friday-summary": () => runFridaySummaries(now()),
   "session-reminder": () => runSessionReminders(now()),
   "reply-alerts": () => runReplyAlerts(),
+  // Ask Resend what became of recent emails, so a bounced invitation shows in People and invitations.
+  "email-delivery": async () => (env.emailProvider === "resend" ? (await refreshDelivery(sql, env.resendApiKey, { limit: 40, budgetMs: 30_000 })).checked : 0),
 } as const;
 
 export async function GET(request: Request, { params }: { params: Promise<{ job: string }> }) {

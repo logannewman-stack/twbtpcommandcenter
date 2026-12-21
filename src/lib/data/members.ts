@@ -46,7 +46,8 @@ export async function invitationFor(member: Member): Promise<{ link: string; mai
     }
     return { link, kind: "course_invitation", mail: courseInvitationEmail({ firstName: member.first_name, email: member.email, link, courses }) };
   }
-  const needsAssessment = member.role === "member" && !(await hasAssessment(member.id));
+  // The sentence says "if you haven't already", so it goes to every woman in the Lounge, scores on file or not.
+  const needsAssessment = member.role === "member";
   return {
     link,
     kind: "invitation",

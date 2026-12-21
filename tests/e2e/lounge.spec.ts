@@ -4,10 +4,6 @@ import { copyProblems, db, signIn, signInLink } from "./helpers";
 const JENNA = "jenna.morales@example.com"; // The Leadership Legacy
 const LEAH = "leah@example.com";
 
-test.afterAll(async () => {
-  await db.end();
-});
-
 test("nothing inside is visible before signing in", async ({ page, request }) => {
   await page.goto("/lounge/library");
   await expect(page).toHaveURL(/\/lounge\/login$/);
