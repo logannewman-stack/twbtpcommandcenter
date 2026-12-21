@@ -10,8 +10,9 @@ import { connection } from "../src/lib/db-config";
 import { parseAdminEmails } from "../src/lib/env";
 import { fillSampleWomen } from "../src/lib/sample-women";
 import { attachLibraryFiles, describeLibraryFiles, LIBRARY_BLOB_PREFIX } from "../src/lib/setup/library-files";
-import { refreshDelivery } from "../src/lib/email/delivery";
+import { deliveryCounts, deliveryCountsLine, refreshDelivery } from "../src/lib/email/delivery";
 import { apartPairs, checkPeople, describePeopleCheck, peopleRows } from "../src/lib/setup/people-check";
+import { tidyDoubles } from "../src/lib/setup/people-merge";
 import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
 import { LIBRARY, seedProgram } from "../src/lib/setup/program-seed";
 import { loadEnv } from "./lib/load-env";
@@ -60,10 +61,34 @@ async function peopleReport() {
           : `Email delivery: Resend takes the emails, but this key can't read what became of them (${r.reason}).`,
       );
     }
+    console.log(`Email delivery: ${deliveryCountsLine(await deliveryCounts(sql))}`);
+    await tidyDoublesOnce();
     for (const line of describePeopleCheck(checkPeople(await peopleRows(sql), await apartPairs(sql)))) console.log(line);
   } catch (e) {
     console.log(`People check: skipped this time (${(e as Error).message}).`);
   }
+}
+
+// December 2026: two women were each in twice (the member list brought them in under one email, and
+// they were then invited under another). Once, on the live site, each such pair is brought together
+// where the choice makes itself: the record she comes in with, or was invited at, stays, and her
+// scores and everything else on the other record come over to it. At most two pairs; anything less
+// clear is left for Leah in People and invitations. Says what it did without a name or an address.
+const TIDIED_SETTING = "doubles_tidied_2026_12";
+async function tidyDoublesOnce() {
+  if (process.env.VERCEL_ENV !== "production") return;
+  const [done] = await sql`select 1 from settings where key = ${TIDIED_SETTING}`;
+  if (done) return;
+  const rows = await peopleRows(sql);
+  const here = rows.filter((r) => r.status !== "paused");
+  const check = checkPeople(rows, await apartPairs(sql));
+  const out = await tidyDoubles(sql, here, check.doubles, 2);
+  for (const note of out.notes) console.log(`Doubles: ${note}`);
+  if (out.refused) return;
+  console.log(`Doubles: ${out.merged} brought together, ${out.left} left for Leah to decide.`);
+  await sql`
+    insert into settings (key, value, updated_at) values (${TIDIED_SETTING}, ${sql.json({ merged: out.merged, left: out.left, at: new Date().toISOString() })}, now())
+    on conflict (key) do nothing`;
 }
 
 // BLOB_READ_WRITE_TOKEN: the private Blob store holding copies of Leah's Library PDFs. Each one is
@@ -111,7 +136,7 @@ async function main() {
     const done = await importMemberList(sql, memberList);
     console.log(
       done
-        ? `Member list: ${done.added} added, ${done.already} already here, ${done.filled} with scores or words filled in, ${done.held} held back, ${done.unreadable} unreadable lines. Nobody was emailed.`
+        ? `Member list: ${done.added} added, ${done.already} already here, ${done.filled} with scores or words filled in, ${done.held} held back, ${done.twins} left out because they look like someone already here, ${done.unreadable} unreadable lines. Nobody was emailed.`
         : "Member list: this version was already added.",
     );
   }

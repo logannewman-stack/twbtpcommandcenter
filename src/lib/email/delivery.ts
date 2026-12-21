@@ -109,6 +109,34 @@ async function remember(sql: Sql, value: DeliverySetting) {
     on conflict (key) do update set value = excluded.value, updated_at = now()`;
 }
 
+export type DeliveryCounts = { sent: number; delivered: number; onItsWay: number; notReached: number; neverLeft: number };
+
+/** Every email of the last `days` days, by what became of it. Counts only. */
+export async function deliveryCounts(sql: Sql, days = 30): Promise<DeliveryCounts> {
+  const [c] = await sql<DeliveryCounts[]>`
+    select
+      count(*) filter (where error is null)::int as sent,
+      count(*) filter (where error is null and delivery = 'delivered')::int as delivered,
+      count(*) filter (where error is null and (delivery is null or delivery = 'on_its_way'))::int as "onItsWay",
+      count(*) filter (where error is null and delivery in ('bounced', 'complained', 'failed'))::int as "notReached",
+      count(*) filter (where error is not null)::int as "neverLeft"
+    from email_log where sent_at > now() - make_interval(days => ${days})`;
+  return c;
+}
+
+/** The counts as a sentence: "Of 10 emails in the last 30 days, all 10 reached the inbox." */
+export function deliveryCountsLine(c: DeliveryCounts, days = 30): string {
+  const all = c.sent + c.neverLeft;
+  if (!all) return `No emails in the last ${days} days.`;
+  const emails = (n: number) => `${n} ${n === 1 ? "email" : "emails"}`;
+  if (c.delivered === all) return `Of ${emails(all)} in the last ${days} days, ${all === 1 ? "it" : `all ${all}`} reached the inbox.`;
+  const bits = [`${c.delivered} reached the inbox`];
+  if (c.onItsWay) bits.push(`${c.onItsWay} sent and not confirmed yet`);
+  if (c.notReached) bits.push(`${c.notReached} came back`);
+  if (c.neverLeft) bits.push(`${c.neverLeft} never left`);
+  return `Of ${emails(all)} in the last ${days} days: ${bits.join(", ")}.`;
+}
+
 /** Whether the last look at Resend could read delivery at all (null until there has been one). */
 export async function deliveryReadable(sql: Sql): Promise<DeliverySetting | null> {
   const rows = await sql<{ value: DeliverySetting }[]>`select value from settings where key = ${DELIVERY_SETTING}`;

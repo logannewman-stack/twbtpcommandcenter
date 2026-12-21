@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { env } from "@/lib/env";
-import { deliveryReadable } from "@/lib/email/delivery";
+import { deliveryCounts, deliveryCountsLine, deliveryReadable } from "@/lib/email/delivery";
 import { sampleWomenCount } from "@/lib/sample-women";
 import { apartPairs, checkPeople, doublesLine, invitationLine, peopleRows } from "@/lib/setup/people-check";
 import { MEMBER_LIST_SETTING, type MemberListImport } from "@/lib/setup/people-import";
@@ -113,6 +113,10 @@ export async function GET() {
       const dbl = doublesLine(check);
       invite.push({ name: "Anyone in twice", ok: dbl.ok, later: !dbl.ok, look: !dbl.ok, detail: dbl.detail });
       const readable = emailOk ? await deliveryReadable(sql) : null;
+      if (readable?.readable) {
+        const counts = await deliveryCounts(sql);
+        invite.push({ name: "Email delivery", ok: counts.notReached + counts.neverLeft === 0, later: true, look: true, detail: deliveryCountsLine(counts) });
+      }
       if (readable && !readable.readable) {
         invite.push({
           name: "Delivery tracking",
@@ -155,7 +159,7 @@ export async function GET() {
         name: "Member list",
         ok: true,
         detail: r
-          ? `${women(r.added)} came in from it${r.already ? `, ${women(r.already)} were already here` : ""}${r.held ? `, ${r.held} held back until they're in` : ""}. Nobody was emailed: send each invitation in People and invitations when Leah is ready.`
+          ? `${women(r.added)} came in from it${r.already ? `, ${women(r.already)} were already here` : ""}${r.held ? `, ${r.held} held back until they're in` : ""}${r.twins ? `, ${r.twins} left out because they look like someone already here` : ""}. Nobody was emailed: send each invitation in People and invitations when Leah is ready.`
           : "Comes in with the next deploy.",
       });
     }

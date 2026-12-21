@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "postgres";
 import { parsePeopleText, type ListPerson } from "../people-lines";
+import { pairKind } from "./people-check";
 import type { Member } from "../types";
 
 export type NewMember = {
@@ -86,7 +87,8 @@ export async function fillFromList(sql: Sql, memberId: string, p: ListPerson): P
   return filled;
 }
 
-export type MemberListImport = { added: number; already: number; filled: number; held: number; unreadable: number; at: string };
+/** `twins`: women left out because they look like someone already here under another email. */
+export type MemberListImport = { added: number; already: number; filled: number; held: number; unreadable: number; twins: number; at: string };
 
 /** The settings row that remembers the last member list the deploy brought in. */
 export const MEMBER_LIST_SETTING = "member_list_import";
@@ -107,6 +109,11 @@ export function readMemberListSetting(raw: string | undefined): string {
  * scores, true north and word for the year. Nobody is emailed: Leah sends the invitations from People
  * and invitations when she's ready. Runs once for each version of the list, so someone Leah later
  * takes out isn't brought back by the next deploy. Returns null when this version was already added.
+ *
+ * A woman is never brought in a second time under another email. If her email on the list belonged
+ * to a record that was since brought together with another, her list details go to the record that
+ * stayed. If her name matches someone already here under a different email, she is left out and
+ * counted, for Leah to add by hand if she really is someone new.
  */
 export async function importMemberList(sql: Sql, text: string, today = new Date()): Promise<MemberListImport | null> {
   const hash = createHash("sha256").update(text.trim()).digest("hex");
@@ -114,8 +121,27 @@ export async function importMemberList(sql: Sql, text: string, today = new Date(
   if (last?.value?.hash === hash) return null;
 
   const { people, problems, held } = parsePeopleText(text, today);
-  const result: MemberListImport = { added: 0, already: 0, filled: 0, held: held.length, unreadable: problems.length, at: today.toISOString() };
+  const result: MemberListImport = { added: 0, already: 0, filled: 0, held: held.length, unreadable: problems.length, twins: 0, at: today.toISOString() };
+  // Who was here before this list, so a list never holds back one of its own.
+  const here = await sql<{ id: string; first_name: string; last_name: string; email: string }[]>`
+    select id, first_name, last_name, lower(email) as email from members where role <> 'admin'`;
+  const known = new Set(here.map((h) => h.email));
   for (const p of people) {
+    const email = p.email.trim().toLowerCase();
+    if (!known.has(email)) {
+      const [stayed] = await sql<{ id: string; role: string }[]>`
+        select m.id, m.role from merged_people mp join members m on m.id = mp.kept_id
+        where lower(mp.removed->>'email') = ${email} order by mp.merged_at desc limit 1`;
+      if (stayed) {
+        result.already++;
+        if (stayed.role === "member" && (await fillFromList(sql, stayed.id, p))) result.filled++;
+        continue;
+      }
+      if (here.some((h) => pairKind({ id: "new", first_name: p.firstName, last_name: p.lastName, email }, h))) {
+        result.twins++;
+        continue;
+      }
+    }
     const { member, created } = await insertMember(sql, {
       honorific: p.honorific,
       firstName: p.firstName,

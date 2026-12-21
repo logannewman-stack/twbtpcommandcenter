@@ -644,6 +644,9 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
               <label className="check">
                 <input type="checkbox" name="invite" defaultChecked /> Send her invitation now
               </label>
+              <label className="check">
+                <input type="checkbox" name="add_anyway" /> Add her anyway, even if someone with her name is already here
+              </label>
             </DeskForm>
           </Disclosure>
           <div className="card stack-sm">

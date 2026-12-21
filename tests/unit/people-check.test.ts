@@ -153,3 +153,32 @@ describe("the invitation to the Lounge", () => {
     expect(mail.text + mail.html).not.toContain("Before our first session");
   });
 });
+
+describe("bringing a pair together", () => {
+  it("keeps the record she has come in with, or failing that the one that was invited", async () => {
+    const { suggestKeep, cameOverWords } = await import("@/lib/setup/people-merge");
+    const cameIn = person("Ana", "Ruiz", "ana@example.com", { has_password: true });
+    const invited = person("Ana", "Ruiz", "ana.ruiz@example.org", { invited_at: new Date(), invite_failed: false, invite_delivery: "delivered" });
+    const fromList = person("Ana", "Ruiz", "a.ruiz@example.net", { has_scores: true });
+    expect(suggestKeep([invited, cameIn])).toEqual({ keepId: cameIn.id, sure: true });
+    expect(suggestKeep([fromList, invited])).toEqual({ keepId: invited.id, sure: true });
+    // Both invited, or both come in: Leah decides.
+    expect(suggestKeep([invited, { ...fromList, invited_at: new Date() }]).sure).toBe(false);
+    expect(suggestKeep([cameIn, { ...invited, has_password: true }]).sure).toBe(false);
+    expect(suggestKeep([fromList, person("Ana", "Ruiz", "ana3@example.com")]).sure).toBe(false);
+
+    expect(cameOverWords({ assessments: 1, blueprints: 1 })).toBe("her scores and her Blueprint");
+    expect(cameOverWords({ assessments: 2, course_grants: 1, room_items: 3 })).toBe("her scores, her courses and her room");
+    expect(cameOverWords({ wall_items: 2 })).toBe("everything she had");
+    expect(cameOverWords({})).toBe("");
+  });
+
+  it("sums up the emails of the last month in a sentence", async () => {
+    const { deliveryCountsLine } = await import("@/lib/email/delivery");
+    expect(deliveryCountsLine({ sent: 10, delivered: 10, onItsWay: 0, notReached: 0, neverLeft: 0 })).toBe("Of 10 emails in the last 30 days, all 10 reached the inbox.");
+    expect(deliveryCountsLine({ sent: 9, delivered: 6, onItsWay: 2, notReached: 1, neverLeft: 1 })).toBe(
+      "Of 10 emails in the last 30 days: 6 reached the inbox, 2 sent and not confirmed yet, 1 came back, 1 never left.",
+    );
+    expect(deliveryCountsLine({ sent: 0, delivered: 0, onItsWay: 0, notReached: 0, neverLeft: 0 })).toBe("No emails in the last 30 days.");
+  });
+});

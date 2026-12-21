@@ -5,10 +5,12 @@ import { z } from "zod";
 import { createLoginLink, isLeah, requireAdmin, requireLeah } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { tellPeopleAboutCourse } from "@/lib/data/course-mail";
-import { getMember, createMember, sendInvitation } from "@/lib/data/members";
+import { attachAssessments, getMember, createMember, sendInvitation } from "@/lib/data/members";
 import { env } from "@/lib/env";
 import { parsePeopleText } from "@/lib/people-lines";
+import { APART_SETTING, apartPairs, findDoubles, pairKey, pairKind, peopleRows } from "@/lib/setup/people-check";
 import { fillFromList } from "@/lib/setup/people-import";
+import { cameOverWords, mergePeople } from "@/lib/setup/people-merge";
 import type { DeskState } from "./desk";
 
 const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
@@ -19,7 +21,8 @@ function refresh() {
   revalidatePath("/desk");
 }
 
-export type InviteState = DeskState & { problems?: string[]; problemLines?: string[] };
+/** `twins`: people held back because they look like someone already here, and who they look like. */
+export type InviteState = DeskState & { problems?: string[]; problemLines?: string[]; twins?: { name: string; like: string }[] };
 
 /**
  * Adds several people at once (one per line), gives them any courses Leah chose, and sends each
@@ -27,10 +30,33 @@ export type InviteState = DeskState & { problems?: string[]; problemLines?: stri
  */
 export async function invitePeople(_prev: InviteState, form: FormData): Promise<InviteState> {
   await requireAdmin();
-  const { people, problems, problemLines, held } = parsePeopleText(String(form.get("people") ?? ""));
+  const parsed = parsePeopleText(String(form.get("people") ?? ""));
+  const { problems, held } = parsed;
+  const problemLines = [...parsed.problemLines];
+  // Someone new who looks like a woman already here under another email is held back, so nobody
+  // ends up in twice. Leah says "add anyway" when they really are two people.
+  const twins: { name: string; like: string }[] = [];
+  let people = parsed.people;
+  if (people.length && form.get("add_anyway") !== "on") {
+    const here = await sql<{ id: string; first_name: string; last_name: string; email: string }[]>`
+      select id, first_name, last_name, lower(email) as email from members where role <> 'admin'`;
+    const known = new Set(here.map((h) => h.email));
+    people = people.filter((p) => {
+      if (known.has(p.email.toLowerCase())) return true;
+      const like = here.find((h) => pairKind({ id: "new", first_name: p.firstName, last_name: p.lastName, email: p.email }, h));
+      if (!like) return true;
+      twins.push({ name: `${p.firstName} ${p.lastName}`.trim(), like: `${like.first_name} ${like.last_name}`.trim() + ` (${like.email})` });
+      problemLines.push(p.line ?? `${p.firstName} ${p.lastName}, ${p.email}`);
+      return false;
+    });
+  }
+  const twinNote = twins.length
+    ? `${twins.length === 1 ? `${twins[0].name} looks like someone already here, ${twins[0].like}, so she wasn't added again` : `${twins.length} of them look like women already here, so they weren't added again`}.`
+    : "";
   const heldNote = held.length
     ? `Held back until they're in: ${held.length <= 3 ? held.map((h) => h.name).join(", ").replace(/, ([^,]*)$/, " and $1") : `${held.slice(0, 2).map((h) => h.name).join(", ")} and ${held.length - 2} more`} (their Status says ${held[0].status.toLowerCase()}${held.some((h) => h.status !== held[0].status) ? " or similar" : ""}).`
     : "";
+  if (!people.length && twins.length) return { error: "Nobody was added yet.", twins, problems: problems.length ? problems : undefined };
   if (!people.length) {
     if (heldNote && !problems.length) return { error: `${heldNote} No one else was on the list.` };
     return {
@@ -132,6 +158,7 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   if (group && everyone.length) message += ` ${everyone.length === 1 ? "They're" : "They're all"} in ${group.name}.`;
   if (filled) message += ` Scores, true north and word for the year filled in for ${filled === 1 ? "one woman" : `${filled} women`}.`;
   if (heldNote) message += ` ${heldNote}`;
+  if (twinNote) message += ` ${twinNote}`;
   if (wantsSend && !env.canSendEmail) {
     message += " Email isn't set up yet, so no invitations went out. Use Copy join link next to each name below and send it yourself.";
   } else if (send) {
@@ -145,7 +172,76 @@ export async function invitePeople(_prev: InviteState, form: FormData): Promise<
   if (courses.some((c) => c.status === "draft")) message += " A course you chose is still a draft; they'll see it once you publish.";
   refresh();
   if (coaching) revalidatePath("/private");
-  return { ok: true, message, problems: problems.length ? problems : undefined, problemLines: problems.length ? problemLines : undefined };
+  return {
+    ok: true,
+    message,
+    problems: problems.length ? problems : undefined,
+    problemLines: problemLines.length ? problemLines : undefined,
+    twins: twins.length ? twins : undefined,
+  };
+}
+
+// One woman, in once ----------------------------------------------------------------------------
+
+/**
+ * A woman who is in twice (two emails): keep this record and bring everything from the others
+ * into it. Only records the Lounge itself sees as one woman can be brought together.
+ */
+export async function keepOne(keepId: string, goIds: string[]): Promise<DeskState> {
+  const me = await requireAdmin();
+  if (env.demo) return { error: "The sample women in the preview stay as they are." };
+  if (!isId(keepId) || !goIds.length || goIds.some((id) => !isId(id) || id === keepId)) return { error: "We couldn't find them." };
+  const rows = await peopleRows(sql);
+  const group = findDoubles(rows.filter((r) => r.status !== "paused"), await apartPairs(sql)).find((d) => d.ids.includes(keepId));
+  if (!group || goIds.some((id) => !group.ids.includes(id))) return { error: "Those two no longer look like the same woman. Refresh the page and look again." };
+  const keep = rows.find((r) => r.id === keepId)!;
+  const moved: Record<string, number> = {};
+  let otherLevel: string | null = null;
+  let level: string | null = null;
+  try {
+    for (const goId of goIds) {
+      const out = await mergePeople(sql, keepId, goId, me.id);
+      for (const [table, n] of Object.entries(out.moved)) moved[table] = (moved[table] ?? 0) + n;
+      level = out.level;
+      otherLevel = out.otherLevel ?? otherLevel;
+    }
+  } catch (err) {
+    console.error("[people:keepOne]", err);
+    return { error: "That didn't go through, and nothing was changed. Please try again." };
+  }
+  refresh();
+  revalidatePath("/", "layout");
+  const words = cameOverWords(moved);
+  let message = `${keep.first_name} is in once now, and signs in with ${keep.email}.`;
+  if (words) message += ` ${words.charAt(0).toUpperCase()}${words.slice(1)} came over.`;
+  if (otherLevel && level) message += ` Her two records had different levels, so she has the higher one. Change it on Leah's Desk if that's not right.`;
+  return { ok: true, message };
+}
+
+/** Leah says these are two different women, so the Lounge stops asking about them. */
+export async function twoDifferentWomen(ids: string[]): Promise<DeskState> {
+  await requireAdmin();
+  if (ids.length < 2 || ids.some((id) => !isId(id))) return { error: "We couldn't find them." };
+  const pairs = await apartPairs(sql);
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairs.add(pairKey(ids[i], ids[j]));
+  await sql`
+    insert into settings (key, value, updated_at) values (${APART_SETTING}, ${sql.json({ pairs: [...pairs] })}, now())
+    on conflict (key) do update set value = excluded.value, updated_at = now()`;
+  refresh();
+  return { ok: true, message: "Noted. They stay as two different women." };
+}
+
+/** Capacity Assessment results that came in under an email nobody here uses: these are hers. */
+export async function attachScores(_prev: DeskState, form: FormData): Promise<DeskState> {
+  await requireAdmin();
+  const email = z.string().trim().toLowerCase().email().safeParse(form.get("email"));
+  const member = await getMember(String(form.get("member_id") ?? ""));
+  if (!email.success || !member || member.role === "admin") return { error: "Choose whose scores these are." };
+  const n = await attachAssessments(member.id, email.data);
+  if (!n) return { error: "Those scores are already with someone." };
+  refresh();
+  revalidatePath(`/desk/women/${member.id}`);
+  return { ok: true, message: `Those scores are with ${member.first_name} now.` };
 }
 
 /**

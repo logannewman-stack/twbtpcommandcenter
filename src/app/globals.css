@@ -5278,6 +5278,58 @@ details.card.disclosure > summary strong {
   border-color: #cfdcc4;
   color: #3e5a35;
 }
+.tag--warn {
+  background: #f7e9e6;
+  border-color: #e6c9c3;
+  color: #8a3b3b;
+}
+/* Worth a look: the few things on People and invitations that need Leah's eye */
+.look-card {
+  border-color: #e2cfa8;
+  background: #fdf9f1;
+}
+.look-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.look-card > .label + .look-item {
+  border-top: 0;
+  padding-top: 0;
+}
+.double-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+@media (min-width: 860px) {
+  .double-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.double-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.look-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
 .btn--danger {
   color: #8a3b3b;
   border-color: rgba(138, 59, 59, 0.35);

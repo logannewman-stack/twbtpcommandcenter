@@ -12,7 +12,7 @@ test.afterAll(async () => {
   // Leave the sample women as the other tests expect them.
   await db`update members set coaching = false where lower(email) = ${RACHEL}`;
   await db`delete from coaching_group_members where member_id in (select id from members where lower(email) = ${RACHEL})`;
-  // The connection is shared with the files that run after this one; lounge.spec.ts closes it.
+  // The connection is shared with the files that run after this one, so it stays open.
 });
 
 test("Leah starts a group and coaches one on one; what's written in a group stays in it", async ({ page, browser }) => {

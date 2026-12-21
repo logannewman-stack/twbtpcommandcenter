@@ -8,10 +8,13 @@ import { sql } from "@/lib/db";
 import { allGroups, groupIdsByPerson } from "@/lib/data/groups";
 import { env } from "@/lib/env";
 import { LEVELS, levelLabel } from "@/lib/program";
+import { apartPairs, checkPeople, inviteState, nameKey, peopleRows, type InviteState } from "@/lib/setup/people-check";
+import { suggestKeep } from "@/lib/setup/people-merge";
 import { formatMonthDay, now, timeAgo } from "@/lib/time";
 import { Icon } from "@/components/Icons";
 import { DeskButton, DeskForm } from "../DeskForm";
 import { CopyJoinLink, InviteForm } from "./PeopleForms";
+import { WorthALook, type Holding, type WaitingScores } from "./WorthALook";
 
 export const metadata: Metadata = { title: "People and invitations" };
 
@@ -77,6 +80,43 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const groupsOf = await groupIdsByPerson();
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
 
+  // Where each invitation stands, anyone in twice, and scores waiting for their owner.
+  const rows = env.demo ? [] : await peopleRows(sql);
+  const check = checkPeople(rows, env.demo ? new Set() : await apartPairs(sql));
+  const stateOf = new Map<string, InviteState>(rows.map((r) => [r.id, inviteState(r)]));
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const suggested = new Map(check.doubles.map((d) => [d.ids[0], suggestKeep(d.ids.map((id) => rowById.get(id)!))]));
+  const doubleIds = check.doubles.flatMap((d) => d.ids);
+  const holdings = new Map<string, Holding>(
+    doubleIds.length
+      ? (
+          await sql<({ id: string } & Holding)[]>`
+            select m.id,
+              exists (select 1 from blueprints b where b.member_id = m.id and (b.pdf_path is not null or b.true_north is not null or b.word is not null)) as has_blueprint,
+              (select count(*)::int from room_items r where r.member_id = m.id) as room_items,
+              (select count(*)::int from course_grants g where g.member_id = m.id) as courses
+            from members m where m.id = any(${doubleIds}::uuid[])`
+        ).map((h) => [h.id, h])
+      : [],
+  );
+  const withoutScores = rows.filter((r) => r.role === "member" && r.status !== "paused" && !r.has_scores);
+  const waiting = withoutScores.length
+    ? await sql<{ email: string; taken_at: Date }[]>`
+        select lower(a.email) as email, max(a.taken_at) as taken_at
+        from assessments a
+        where a.member_id is null and a.taken_at > now() - interval '120 days'
+        group by lower(a.email) order by max(a.taken_at) desc limit 30`
+    : [];
+  // A result whose email holds her first and last name is very likely hers.
+  const waitingScores: WaitingScores[] = waiting.map((w) => {
+    const box = nameKey(w.email.split("@")[0]);
+    const hers = withoutScores.filter((p) => {
+      const last = nameKey(p.last_name);
+      return last.length >= 4 && box.includes(last) && box.includes(nameKey(p.first_name).slice(0, 1));
+    });
+    return { ...w, suggest: hers.length === 1 ? hers[0].id : null };
+  });
+
   return (
     <div className="stack">
       <header className="page-head">
@@ -99,6 +139,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           and send it yourself, by text or from your own email.
         </p>
       )}
+
+      <WorthALook
+        people={rows}
+        states={stateOf}
+        doubles={check.doubles}
+        suggested={suggested}
+        holdings={holdings}
+        waitingScores={waitingScores}
+        withoutScores={withoutScores}
+        tz={tz}
+      />
 
       <section className="card stack-sm" aria-labelledby="invite">
         <p className="label" id="invite">
@@ -139,6 +190,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             {shown.map((p) => {
               const name = `${p.first_name} ${p.last_name}`.trim();
               const isJoined = joined(p);
+              const inv = stateOf.get(p.id);
+              const trouble = !isJoined && p.status !== "paused" && (inv === "not_reached" || inv === "send_failed");
               const state =
                 p.status === "paused"
                   ? "Paused"
@@ -146,9 +199,13 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                     ? p.last_seen_at
                       ? `Joined · seen ${timeAgo(p.last_seen_at, now(), tz)}`
                       : "Joined"
-                    : p.invited_at
-                      ? `Invited ${formatMonthDay(p.invited_at, tz)} · hasn't come in yet`
-                      : "Not invited yet";
+                    : inv === "not_reached"
+                      ? "Invitation came back · check her email"
+                      : inv === "send_failed"
+                        ? "Invitation didn't send"
+                        : p.invited_at
+                          ? `Invited ${formatMonthDay(p.invited_at, tz)}${inv === "delivered" ? " · delivered" : ""} · hasn't come in yet`
+                          : "Not invited yet";
               return (
                 <li key={p.id} className="card people-row">
                   <div className="people-main">
@@ -161,7 +218,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         {p.role === "client" ? (p.coaching ? "Coaching client" : "Course client") : levelLabel(p.level, true)}
                       </span>
                       {p.role === "member" && p.coaching && <span className="tag tag--gold">Coaching</span>}
-                      <span className={`tag ${isJoined && p.status !== "paused" ? "tag--live" : ""}`}>{state}</span>
+                      <span className={`tag ${isJoined && p.status !== "paused" ? "tag--live" : trouble ? "tag--warn" : ""}`}>{state}</span>
                     </span>
                     <span className="small people-courses">
                       {p.courses?.length ? (

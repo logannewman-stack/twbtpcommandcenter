@@ -36,6 +36,8 @@ export function InviteForm({
       toast(r.message ?? "Done.");
       const box = ref.current?.elements.namedItem("people") as HTMLTextAreaElement | null;
       if (box) box.value = (r.problemLines ?? r.problems)?.join("\n") ?? "";
+      const anyway = ref.current?.elements.namedItem("add_anyway") as HTMLInputElement | null;
+      if (anyway) anyway.checked = false;
     }
     return r;
   }, {});
@@ -164,6 +166,23 @@ export function InviteForm({
           </span>
         )}
       </div>
+      {state.twins && (
+        <div className="notice" role="alert" style={{ margin: 0, flexDirection: "column", gap: 8 }}>
+          <span>
+            {state.twins.length === 1
+              ? `${state.twins[0].name} looks like someone already here: ${state.twins[0].like}. She wasn't added, so nobody ends up in twice.`
+              : `${state.twins.length} of them look like women already here (${state.twins
+                  .slice(0, 3)
+                  .map((t) => `${t.name}, like ${t.like}`)
+                  .join("; ")}${state.twins.length > 3 ? " and more" : ""}). They weren't added, so nobody ends up in twice.`}{" "}
+            If she is the same woman, send her invitation from her name below, or change her email there. If she is someone new, tick the box and press Add them again.
+          </span>
+          <label className="check">
+            <input type="checkbox" name="add_anyway" />
+            <span>Add anyway: they are different people</span>
+          </label>
+        </div>
+      )}
       {state.problems && (
         <p className="notice" role="alert" style={{ margin: 0 }}>
           {state.problems.length === 1 ? "One line had" : `${state.problems.length} lines had`} no email ({state.problems.slice(0, 3).join(", ")}

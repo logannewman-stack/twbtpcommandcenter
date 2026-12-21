@@ -1,7 +1,8 @@
 // Leah's "add several people at once" box: one person per line, written however comes naturally,
 // or pasted straight from a spreadsheet. Pure, so it can be tested and used anywhere.
 
-export type PersonLine = { honorific: string; firstName: string; lastName: string; email: string };
+/** `line` is her line as it was pasted, to put back in the box when she is held back. */
+export type PersonLine = { honorific: string; firstName: string; lastName: string; email: string; line?: string };
 export type PeopleParse = { people: PersonLine[]; problems: string[] };
 
 const EMAIL = /[^\s<>(),;"']+@[^\s<>(),;"']+\.[^\s<>(),;"']+/;
@@ -54,7 +55,7 @@ export function parsePeopleLines(text: string): PeopleParse {
       first = titleCase((parts[0] ?? local).toLowerCase());
       last = parts.length > 1 ? titleCase(parts.slice(1).join(" ").toLowerCase()) : "";
     }
-    people.push({ honorific, firstName: first.slice(0, 60), lastName: last.slice(0, 60), email });
+    people.push({ honorific, firstName: first.slice(0, 60), lastName: last.slice(0, 60), email, line });
   }
   return { people, problems };
 }
@@ -294,7 +295,7 @@ export function parsePeopleText(text: string, today = new Date()): ListParse {
     seen.add(email);
     let name = splitName(fullName);
     if (!name.firstName) name = { honorific: "", ...nameFromEmail(email) };
-    people.push({ ...name, email, level, scores, takenOn, trueNorth, word });
+    people.push({ ...name, email, level, scores, takenOn, trueNorth, word, line });
   }
   return { people, held, problems, problemLines, fromSheet: true };
 }

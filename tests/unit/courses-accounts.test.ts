@@ -84,10 +84,10 @@ describe("adding several people at once", () => {
       ].join("\n"),
     );
     expect(people).toEqual([
-      { honorific: "", firstName: "Kelly", lastName: "Hart", email: "kelly@example.com" },
-      { honorific: "Dr.", firstName: "Ana", lastName: "Ruiz", email: "ana.ruiz@example.org" },
-      { honorific: "", firstName: "Sam", lastName: "Lee", email: "sam.lee@example.org" },
-      { honorific: "", firstName: "Jo", lastName: "March", email: "jo@example.org" },
+      { honorific: "", firstName: "Kelly", lastName: "Hart", email: "kelly@example.com", line: "Kelly Hart, kelly@example.com" },
+      { honorific: "Dr.", firstName: "Ana", lastName: "Ruiz", email: "ana.ruiz@example.org", line: "Dr. Ana Ruiz <Ana.Ruiz@Example.org>" },
+      { honorific: "", firstName: "Sam", lastName: "Lee", email: "sam.lee@example.org", line: "sam.lee@example.org" },
+      { honorific: "", firstName: "Jo", lastName: "March", email: "jo@example.org", line: "Jo\tMarch\tjo@example.org" },
     ]);
     expect(problems).toEqual(["Just a name"]);
   });

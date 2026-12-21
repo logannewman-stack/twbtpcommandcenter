@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { pairKind } from "@/lib/setup/people-check";
 import { isLeah, requireAdmin } from "@/lib/auth";
 import { makeBuddyGroups } from "@/lib/buddies";
 import { randomToken } from "@/lib/crypto";
@@ -257,6 +258,17 @@ export async function addMember(_prev: DeskState, form: FormData): Promise<DeskS
     .safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: "Please fill in her name, email and level." };
   const d = parsed.data;
+  // The same woman under a second email would put her in twice: ask before adding her.
+  if (form.get("add_anyway") !== "on") {
+    const here = await sql<{ id: string; first_name: string; last_name: string; email: string }[]>`
+      select id, first_name, last_name, lower(email) as email from members where role <> 'admin' and lower(email) <> ${d.email}`;
+    const like = here.find((h) => pairKind({ id: "new", first_name: d.first_name, last_name: d.last_name, email: d.email }, h));
+    if (like) {
+      return {
+        error: `${d.first_name} looks like someone already here: ${`${like.first_name} ${like.last_name}`.trim()} (${like.email}). If she is the same woman, change the email on her record instead. If she is someone new, tick "Add her anyway" and press Add her again.`,
+      };
+    }
+  }
   const { member, created } = await createMember({
     firstName: d.first_name,
     lastName: d.last_name,
