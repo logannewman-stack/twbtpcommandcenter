@@ -138,6 +138,9 @@ export async function mergePeople(sql: Sql, keepId: string, goId: string, by: st
         checkout_ref = coalesce(k.checkout_ref, ${go.checkout_ref}),
         last_seen_at = greatest(k.last_seen_at, g.last_seen_at),
         tour_seen_at = coalesce(k.tour_seen_at, g.tour_seen_at),
+        tour_taken_at = coalesce(k.tour_taken_at, g.tour_taken_at),
+        tour_asked_at = greatest(k.tour_asked_at, g.tour_asked_at),
+        tour_asks = greatest(k.tour_asks, g.tour_asks),
         created_at = least(k.created_at, g.created_at)
       from members g where k.id = ${keepId} and g.id = ${goId}`;
 

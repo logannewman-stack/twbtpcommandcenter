@@ -4,6 +4,7 @@ import { isLeah, requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { getMonths, getSetting } from "@/lib/data/program-data";
 import { buildFridaySummary } from "@/lib/data/summary";
+import { seesAnonymousName } from "@/lib/community";
 import { listPosts } from "@/lib/data/table";
 import { privateLineUnread } from "@/lib/data/private-line";
 import { env } from "@/lib/env";
@@ -101,11 +102,15 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
     .sort((a, b) => a.at!.i - b.at!.i);
 
   const heart = await listPosts({ id: me.id, role: "admin", team: me.team }, "heart", 12);
-  const hidden = await sql<{ kind: string; id: string; post_id: string; body: string; first_name: string; created_at: Date }[]>`
-    (select 'post' as kind, p.id, p.id as post_id, p.body, m.first_name, p.created_at from posts p join members m on m.id = p.member_id where p.hidden)
+  // `nameless`: a post shared without a name, or its author's own reply in that thread.
+  const hidden = await sql<{ kind: string; id: string; post_id: string; body: string; first_name: string; member_id: string; nameless: boolean; created_at: Date }[]>`
+    (select 'post' as kind, p.id, p.id as post_id, p.body, m.first_name, p.member_id, p.anonymous as nameless, p.created_at
+     from posts p join members m on m.id = p.member_id where p.hidden)
     union all
-    (select 'reply' as kind, r.id, r.post_id, r.body, m.first_name, r.created_at from replies r join members m on m.id = r.member_id where r.hidden)
+    (select 'reply' as kind, r.id, r.post_id, r.body, m.first_name, r.member_id, (pp.anonymous and pp.member_id = r.member_id) as nameless, r.created_at
+     from replies r join members m on m.id = r.member_id join posts pp on pp.id = r.post_id where r.hidden)
     order by created_at desc limit 10`;
+  const viewer = { id: me.id, role: "admin" as const, team: me.team };
 
   const sharedNotes = await sql<{ id: string; month: number; body: string; updated_at: Date; first_name: string; last_name: string }[]>`
     select n.id, n.month, n.body, n.updated_at, m.first_name, m.last_name from notes n join members m on m.id = n.member_id
@@ -596,7 +601,8 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             {hidden.map((h) => (
               <li key={h.id} className="row-between">
                 <span className="small">
-                  {h.kind === "post" ? "Post" : "Reply"} from {h.first_name}: &ldquo;{clip(h.body, 90)}&rdquo;
+                  {h.kind === "post" ? "Post" : "Reply"}
+                  {h.nameless && !seesAnonymousName(viewer, h.member_id) ? ", shared without a name" : ` from ${h.first_name}`}: &ldquo;{clip(h.body, 90)}&rdquo;
                 </span>
                 <Link className="btn btn--small" href={`/table/post/${h.post_id}`}>
                   Open

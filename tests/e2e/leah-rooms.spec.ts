@@ -226,3 +226,42 @@ test("Leah uploads her own Blueprint, it lands on her My Blueprint page, and the
   await expect(jenna.getByText(/scent/i)).toHaveCount(0);
   expect(copyProblems(await jenna.locator("body").innerText())).toEqual([]);
 });
+
+test("a hidden post shared without a name stays nameless for Leah's team on the Desk", async ({ page, browser }) => {
+  const [jenna] = await db<{ id: string }[]>`select id from members where lower(email) = ${JENNA}`;
+  const [post] = await db<{ id: string }[]>`
+    insert into posts (member_id, room, body, anonymous, hidden) values (${jenna.id}, 'heart', 'A hard week I am not ready to put my name to.', true, true)
+    returning id`;
+  const [named] = await db<{ id: string }[]>`
+    insert into posts (member_id, room, body, anonymous, hidden) values (${jenna.id}, 'wins', 'A hidden win with my name on it.', false, true)
+    returning id`;
+  await db`insert into replies (post_id, member_id, body, hidden) values (${post.id}, ${jenna.id}, 'Thank you all, from the one who wrote this.', true)`;
+  const [sam0] = await db<{ team: boolean }[]>`select team from members where lower(email) = ${SAM}`;
+  await db`update members set team = true where lower(email) = ${SAM}`;
+  try {
+    // Leah sees who wrote it, so she can care for her.
+    await signIn(page, LEAH);
+    await page.goto("/lounge/desk");
+    const mod = page.getByRole("region", { name: "Moderation" });
+    await expect(mod.getByRole("listitem").filter({ hasText: "A hard week" })).toContainText("Post from Jenna");
+
+    // Her team sees the words and never the name, on the post or on her own reply beneath it.
+    const sam = await browser.newPage();
+    await signIn(sam, SAM);
+    await sam.goto("/lounge/desk");
+    const theirs = sam.getByRole("region", { name: "Moderation" });
+    const hard = theirs.getByRole("listitem").filter({ hasText: "A hard week" });
+    await expect(hard).toContainText("Post, shared without a name");
+    await expect(hard).not.toContainText("Jenna");
+    const thanks = theirs.getByRole("listitem").filter({ hasText: "Thank you all" });
+    await expect(thanks).toContainText("Reply, shared without a name");
+    await expect(thanks).not.toContainText("Jenna");
+    // A post she put her name to still shows it.
+    await expect(theirs.getByRole("listitem").filter({ hasText: "A hidden win" })).toContainText("Post from Jenna");
+    expect(copyProblems(await theirs.innerText())).toEqual([]);
+    await sam.close();
+  } finally {
+    await db`delete from posts where id in (${post.id}, ${named.id})`;
+    await db`update members set team = ${sam0.team} where lower(email) = ${SAM}`;
+  }
+});

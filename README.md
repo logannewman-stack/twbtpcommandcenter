@@ -187,13 +187,18 @@ with the people in `ADMIN_EMAIL`. Someone in both lists is treated as team. Leah
 **Take off the team** in People and invitations, and copy a teammate's join link there. The preview pass is for `ADMIN_EMAIL`
 only; a teammate comes in with a join link and a password.
 
-## The walkthrough
+## The tour
 
-The first time anyone signs in, a short walkthrough opens: one card per room, each opening its room behind it, in the order
-of the menu. Lounge women, course clients, coaching clients and Leah's Desk each get their own stops. **Skip the tour**, Escape
-or **Start here** set it aside for good (`members.tour_seen_at`). **Take the tour** in Get to Know Me, My Account and the
-first visit guide on Welcome opens it again anytime. Sample and example accounts are marked as having seen it, so the preview
-never opens on it.
+Nobody is dropped into a tour. The first time anyone signs in, a card asks whether she'd like one: **Yes, show me around**
+or **Not now**. Lounge women, course clients, coaching clients and Leah's Desk each get their own stops: one for each room,
+in the order of the menu, each opening its room behind the card and listing what she can do there. The copy lives in
+`src/lib/tour.ts`; every button it names is spelled as it is on the page, so change both together.
+
+Reaching the last stop is what counts as having taken it (`members.tour_taken_at`). **Not now**, Escape, or closing it before
+the end sets the offer aside (`tour_asked_at`, `tour_asks`): it comes back on a later visit, 3 days apart, and stops after 3
+times (`TOUR_ASK_GAP_DAYS`, `TOUR_ASKS_MAX`). Anyone who was here before the offer existed and never took the tour to the end
+is asked the next time she opens the site. **Take the tour** in Get to Know Me, My Account and the first visit guide on
+Welcome opens it anytime. Sample and example accounts are marked as having taken it, so the preview never opens on it.
 
 ## The private line (The Concierge Year and coaching)
 

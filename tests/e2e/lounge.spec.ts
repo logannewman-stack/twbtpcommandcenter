@@ -209,44 +209,119 @@ test("the preview pass lets only Leah's team in, without email", async ({ page }
 });
 
 
-test("the walkthrough opens once on her first visit and anytime she asks", async ({ page }) => {
-  // A woman who has never seen it: it opens by itself, shows each room behind the card, and once
-  // set aside it stays aside.
-  await db`update members set tour_seen_at = null where lower(email) = ${JENNA}`;
+test("she is asked about the tour at her first sign in, and again later if she has never taken it", async ({ page }) => {
+  const state = async () =>
+    (await db<{ tour_taken_at: Date | null; tour_asked_at: Date | null; tour_asks: number }[]>`
+      select tour_taken_at, tour_asked_at, tour_asks from members where lower(email) = ${JENNA}`)[0];
+  const arrive = async () => {
+    await page.reload();
+    await expect(page.locator("main h1").first()).toBeVisible();
+  };
+
+  // Her first sign in: a question, not a tour that starts by itself.
+  await db`update members set tour_seen_at = null, tour_taken_at = null, tour_asked_at = null, tour_asks = 0 where lower(email) = ${JENNA}`;
   await signIn(page, JENNA);
   const tour = page.getByRole("dialog");
   await expect(tour).toBeVisible();
-  await expect(tour).toContainText("A quick look around");
-  await expect(tour.getByRole("heading")).toContainText("Jenna");
+  await expect(tour.getByRole("heading")).toHaveText("Welcome in, Jenna.");
+  await expect(tour).toContainText("Would you like a tour?");
+  await expect(tour).toContainText("It's in Get to Know Me whenever you'd like it.");
   expect(copyProblems(await tour.innerText())).toEqual([]);
-  await tour.getByRole("button", { name: "Show me around" }).click();
-  await expect(tour).toContainText("1 of");
-  await tour.getByRole("button", { name: "Next" }).click();
-  await expect(page).toHaveURL(/\/lounge\/library$/);
-  await expect(tour.getByRole("heading")).toHaveText("The Library");
-  expect(copyProblems(await tour.innerText())).toEqual([]);
-  await tour.getByRole("button", { name: "Back" }).click();
-  await expect(page).toHaveURL(/\/lounge$/);
-  await tour.getByRole("button", { name: "Skip the tour" }).click();
+
+  // Not now: it steps aside and stays aside for a few days.
+  await tour.getByRole("button", { name: "Not now" }).click();
   await expect(tour).toBeHidden();
-  await expect.poll(async () => (await db`select tour_seen_at from members where lower(email) = ${JENNA}`)[0].tour_seen_at).not.toBeNull();
-  await page.reload();
-  await expect(page.locator("main h1").first()).toBeVisible();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect.poll(async () => (await state()).tour_asks).toBe(1);
+  expect((await state()).tour_taken_at).toBeNull();
+  await arrive();
+  await expect(tour).toBeHidden();
   // Before the first gathering, Leah's welcome note stands in for the month greeting instead of repeating it.
   await expect(page.getByRole("region", { name: "A welcome from Leah" })).toContainText("Nothing here is due");
   await expect(page.locator(".page-lede")).toHaveCount(0);
 
-  // Taken again from Get to Know Me, all the way to the end.
+  // A few days on she has still never taken it, so the next time she opens the site it asks again.
+  await db`update members set tour_asked_at = now() - interval '4 days' where lower(email) = ${JENNA}`;
+  await arrive();
+  await expect(tour).toBeVisible();
+  await expect(tour.getByRole("heading")).toHaveText("Would you like the tour, Jenna?");
+  expect(copyProblems(await tour.innerText())).toEqual([]);
+
+  // Yes: each stop opens its room behind the card and lists what she can do there.
+  await tour.getByRole("button", { name: "Yes, show me around" }).click();
+  await expect(tour).toContainText("1 of");
+  await expect(tour.getByRole("heading")).toHaveText("Welcome");
+  await expect(tour.getByRole("listitem").first()).toContainText("Next gathering");
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(tour.getByRole("heading")).toHaveText("Your month");
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/\/lounge\/library$/);
+  await expect(tour.getByRole("heading")).toHaveText("The Library");
+  expect(await tour.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
+  expect(copyProblems(await tour.innerText())).toEqual([]);
+  await tour.getByRole("button", { name: "Back" }).click();
+  await tour.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/lounge$/);
+
+  // Closed before the end: that is one more not now, never a tour taken.
+  await tour.getByRole("button", { name: "Close the tour" }).click();
+  await expect(tour).toBeHidden();
+  await expect.poll(async () => (await state()).tour_asks).toBe(2);
+  expect((await state()).tour_taken_at).toBeNull();
+
+  // After three not nows it stops asking, however long it has been.
+  await db`update members set tour_asks = 3, tour_asked_at = now() - interval '30 days' where lower(email) = ${JENNA}`;
+  await arrive();
+  await expect(tour).toBeHidden();
+
+  // It is always there in Get to Know Me. Taken to its last stop, it counts as taken.
   await page.goto("/lounge/me?tour=1");
   await expect(tour).toBeVisible();
   await expect(page).toHaveURL(/\/lounge\/me$/);
+  await expect(tour).toContainText("A look around");
   await tour.getByRole("button", { name: "Show me around" }).click();
-  for (let i = 0; i < 20 && (await tour.getByRole("button", { name: "Next" }).isVisible()); i++) {
-    await tour.getByRole("button", { name: "Next" }).click();
+  const seen: string[] = [];
+  for (let i = 0; i < 30 && (await tour.getByRole("button", { name: "Next" }).isVisible()); i++) {
+    seen.push(await tour.getByRole("heading").innerText());
     expect(copyProblems(await tour.innerText())).toEqual([]);
+    await tour.getByRole("button", { name: "Next" }).click();
   }
+  for (const room of ["Welcome", "The Library", "My Blueprint", "My Year", "The Table", "The Celebration Wall", "Book Club", "Meet the Twenty", "My Room", "Get to Know Me"]) {
+    expect(seen, room).toContain(room);
+  }
+  await expect(tour.getByRole("heading")).toHaveText("That's every room.");
+  expect(copyProblems(await tour.innerText())).toEqual([]);
+  await expect.poll(async () => (await state()).tour_taken_at).not.toBeNull();
   await tour.getByRole("button", { name: "Start here" }).click();
   await expect(tour).toBeHidden();
   await expect(page).toHaveURL(/\/lounge$/);
+
+  // Taken: it never asks again, even with the count and the clock wiped.
+  await db`update members set tour_asks = 0, tour_asked_at = null where lower(email) = ${JENNA}`;
+  await arrive();
+  await expect(tour).toBeHidden();
+});
+
+test("a woman who has been in for a while and never took the tour is offered it when she next opens the site", async ({ page }) => {
+  // She met the first version of the tour weeks ago and set it aside; nothing since.
+  const RACHEL = "rachel.kim@example.com";
+  const [was] = await db<{ tour_seen_at: Date | null; tour_taken_at: Date | null }[]>`
+    select tour_seen_at, tour_taken_at from members where lower(email) = ${RACHEL}`;
+  await db`update members set tour_seen_at = now() - interval '40 days', tour_taken_at = null, tour_asked_at = null, tour_asks = 0
+           where lower(email) = ${RACHEL}`;
+  try {
+    await signIn(page, RACHEL);
+    const tour = page.getByRole("dialog");
+    await expect(tour).toBeVisible();
+    await expect(tour.getByRole("heading")).toHaveText("Would you like the tour, Rachel?");
+    await expect(tour.getByRole("button", { name: "Yes, show me around" })).toBeVisible();
+    await expect(tour.getByRole("button", { name: "Not now" })).toBeVisible();
+    expect(copyProblems(await tour.innerText())).toEqual([]);
+    // Escape is a not now too.
+    await page.keyboard.press("Escape");
+    await expect(tour).toBeHidden();
+    await expect.poll(async () => (await db`select tour_asks from members where lower(email) = ${RACHEL}`)[0].tour_asks).toBe(1);
+  } finally {
+    await db`update members set tour_seen_at = ${was.tour_seen_at}, tour_taken_at = coalesce(${was.tour_taken_at}, now()), tour_asked_at = null, tour_asks = 0
+             where lower(email) = ${RACHEL}`;
+  }
 });

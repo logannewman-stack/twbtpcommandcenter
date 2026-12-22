@@ -41,9 +41,9 @@ export default async function AccountPage() {
         </section>
         <section className="card stack-sm" aria-labelledby="tour-again">
           <p className="label" id="tour-again">
-            A quick tour
+            The tour
           </p>
-          <p style={{ margin: 0 }}>A short walk through {me.role === "client" ? "your courses" : "each room"}, whenever you&apos;d like a refresher.</p>
+          <p style={{ margin: 0 }}>A walk through {me.role === "client" ? "your courses and your room" : "every room"} and what you can do there, whenever you&apos;d like it.</p>
           <Link className="btn" href="/account?tour=1" style={{ alignSelf: "flex-start" }}>
             Take the tour
           </Link>

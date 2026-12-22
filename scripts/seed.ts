@@ -11,6 +11,7 @@ import { parseAdminEmails } from "../src/lib/env";
 import { fillSampleWomen } from "../src/lib/sample-women";
 import { attachLibraryFiles, describeLibraryFiles, LIBRARY_BLOB_PREFIX } from "../src/lib/setup/library-files";
 import { deliveryCounts, deliveryCountsLine, refreshDelivery } from "../src/lib/email/delivery";
+import { TOUR_ASKS_MAX } from "../src/lib/tour";
 import { apartPairs, checkPeople, describePeopleCheck, peopleRows } from "../src/lib/setup/people-check";
 import { tidyDoubles } from "../src/lib/setup/people-merge";
 import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
@@ -66,6 +67,17 @@ async function peopleReport() {
     for (const line of describePeopleCheck(checkPeople(await peopleRows(sql), await apartPairs(sql)))) console.log(line);
   } catch (e) {
     console.log(`People check: skipped this time (${(e as Error).message}).`);
+  }
+  try {
+    // Counts only: who has taken the tour to its end, and who will be asked on her next visit.
+    const [t] = await sql<{ people: number; taken: number; waiting: number }[]>`
+      select count(*)::int as people,
+             count(*) filter (where tour_taken_at is not null)::int as taken,
+             count(*) filter (where tour_taken_at is null and tour_asks < ${TOUR_ASKS_MAX})::int as waiting
+      from members where status in ('invited', 'active')`;
+    console.log(`Tour: ${t.taken} of ${t.people} people have taken it. ${t.waiting} will be asked when they next open the Lounge.`);
+  } catch (e) {
+    console.log(`Tour: not counted this time (${(e as Error).message}).`);
   }
 }
 

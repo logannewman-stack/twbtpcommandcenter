@@ -6273,6 +6273,10 @@ details.card.disclosure > summary strong {
   padding: 22px 22px calc(22px + env(safe-area-inset-bottom));
   color: var(--body);
   animation: tour-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A stop with a long list never covers the whole room behind it. */
+  max-height: min(72dvh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 @keyframes tour-in {
   from {
@@ -6336,12 +6340,45 @@ details.card.disclosure > summary strong {
   line-height: 1.6;
   max-width: 46ch;
 }
+.tour-points {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  max-width: 48ch;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.tour-points li {
+  position: relative;
+  padding-left: 18px;
+}
+.tour-points li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gold);
+}
+.tour-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
 .tour-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: 20px;
+}
+.tour-foot--offer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 .tour-dots {
   display: flex;

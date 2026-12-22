@@ -10,6 +10,8 @@ test("anyone can walk into the preview without signing in", async ({ page, reque
   await expect(page).toHaveURL(/\/lounge\/library$/);
   await page.goto("/lounge");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Jenna");
+  // The sample women have taken the tour, so its offer never covers the preview.
+  await expect(page.getByRole("dialog")).toBeHidden();
   const bar = page.getByRole("region", { name: "About this preview" });
   await expect(bar).toContainText("February 10, 2027");
   await expect(bar.getByRole("link", { name: /Jenna/ })).toHaveAttribute("aria-current", "true");

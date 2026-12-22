@@ -141,8 +141,8 @@ export default async function MePage() {
             </Link>
           </div>
           <div className="card stack-sm">
-            <p className="label">A quick tour</p>
-            <p>A short walk through each room: what it&apos;s for and what you can do there. Two minutes, start to finish.</p>
+            <p className="label">The tour</p>
+            <p>A walk through every room: what it&apos;s for and everything you can do there. A few minutes, start to finish.</p>
             <Link className="btn" href="/me?tour=1" style={{ alignSelf: "flex-start" }}>
               Take the tour
             </Link>

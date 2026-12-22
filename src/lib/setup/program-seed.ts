@@ -76,9 +76,9 @@ export async function seedProgram(sql: Sql, admins: TeamAdmin[], log: (line: str
       returning id`;
     await sql`insert into notification_settings (member_id) values (${rows[0].id}) on conflict do nothing`;
   }
-  // Example accounts (preview Leah and Sam, test admins) have already seen the walkthrough, so it
-  // never covers the preview or a test. A real address is left alone: she gets the tour once.
-  await sql`update members set tour_seen_at = coalesce(tour_seen_at, now())
+  // Example accounts (preview Leah and Sam, test admins) have already taken the tour, so its offer
+  // never covers the preview or a test. A real address is left alone: she is asked at her first sign in.
+  await sql`update members set tour_seen_at = coalesce(tour_seen_at, now()), tour_taken_at = coalesce(tour_taken_at, now())
             where lower(email) like '%@example.com' or lower(email) like '%@example.org'`;
   const named = (list: typeof everyone) => list.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(", ");
   log(admins.length ? `Admin accounts: ${named(everyone.filter((a) => !a.team))}` : "Set ADMIN_EMAIL to create Leah's admin account.");

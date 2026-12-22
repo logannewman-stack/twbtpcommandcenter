@@ -20,8 +20,13 @@ export type Member = {
   library_seen_at: Date | null;
   calendar_token: string;
   guide_dismissed: boolean;
-  /** When she finished or set aside the walkthrough; null shows it on her first visit. */
+  /** When she first met the tour, in its first version. Only shapes the wording of the offer now. */
   tour_seen_at: Date | null;
+  /** When she went through the tour to its last stop; null means she is still offered it. */
+  tour_taken_at: Date | null;
+  /** The last time she set the offer aside, and how many times she has. */
+  tour_asked_at: Date | null;
+  tour_asks: number;
   retake_reminder: boolean;
   invited_at: Date | null;
   calendar_fetched_at: Date | null;

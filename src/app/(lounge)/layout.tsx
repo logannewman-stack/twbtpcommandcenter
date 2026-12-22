@@ -16,7 +16,7 @@ import type { IconName } from "@/components/Icons";
 import { BottomBar, MeLink, SideNav } from "@/components/Nav";
 import { PreviewBar } from "@/components/PreviewBar";
 import { Tour } from "@/components/Tour";
-import { tourFor } from "@/lib/tour";
+import { tourFor, tourOffer, tourOfferWords } from "@/lib/tour";
 import { Toaster } from "@/components/Toaster";
 import { signOut } from "@/app/actions/auth";
 import { DOWNLOAD_ONLY_AT, phaseFor } from "@/lib/lifecycle";
@@ -47,6 +47,9 @@ export default async function LoungeLayout({ children }: { children: React.React
     const unread = await privateLineUnread(me);
     extra.push({ href: "/private", label: isAdmin ? "Private lines" : "My line to Leah", icon: "letter", count: unread });
   }
+  // Anyone who has never taken the tour is asked, as the page opens, whether she'd like it. The
+  // real clock, not the preview's day, because that is what the last ask was stamped with.
+  const offer = phase === "open" ? tourOffer(me, new Date()) : null;
   const groups = isAdmin ? [] : await groupsFor(me);
   for (const g of groups) extra.push({ href: `/groups/${g.id}`, label: g.name, icon: "people", count: g.unread });
   if (isAdmin && (await allGroups()).length) extra.push({ href: "/groups", label: "Groups", icon: "people" });
@@ -137,7 +140,8 @@ export default async function LoungeLayout({ children }: { children: React.React
               hasLine,
               group: groups[0] ? { id: groups[0].id, name: groups[0].name } : undefined,
             })}
-            autoOpen={!me.tour_seen_at && phase === "open"}
+            offer={offer}
+            words={tourOfferWords(offer ?? "first", { role: me.role, firstName: me.first_name })}
           />
         </Suspense>
       )}
