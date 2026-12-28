@@ -6530,3 +6530,186 @@ details.card.disclosure > summary strong {
 .card--navy.with-leah-card svg {
   color: var(--gold);
 }
+
+/* ---- This Week from Leah ------------------------------------------------------------------
+   One note each Monday: on Welcome, and each earlier week under Past weeks. Reads at 390px first. */
+
+.week-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 18px;
+  margin-bottom: 12px;
+}
+.week-top .label {
+  margin: 0;
+}
+.week-name {
+  color: var(--navy);
+}
+.week-card .card-title {
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+.week-note p {
+  margin: 0 0 12px;
+  font-size: 16.5px;
+  line-height: 1.65;
+  max-width: 64ch;
+  text-wrap: pretty;
+}
+.week-note p:last-child {
+  margin-bottom: 0;
+}
+.week-small-label {
+  font: 600 10.5px/1.4 var(--sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-dark);
+  margin: 0 0 6px;
+}
+.week-one,
+.week-asked {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ivory);
+  border: 1px solid var(--line-soft);
+  max-width: 64ch;
+}
+.week-asked {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+}
+.week-one p:last-child,
+.week-asked p:last-child {
+  margin: 0;
+  color: var(--navy);
+  line-height: 1.55;
+}
+.week-line {
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+  text-wrap: balance;
+}
+.week-gathering {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #1d3150 0%, var(--navy) 60%, #0f1a2d 100%);
+  color: var(--ivory);
+}
+.week-gathering .label {
+  margin: 0;
+  color: var(--gold-light);
+}
+.week-gathering-when {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--ivory);
+}
+.week-links {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  display: grid;
+  gap: 4px 22px;
+}
+.week-links a {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 8px 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--body);
+  text-decoration: none;
+}
+.week-links a strong {
+  display: block;
+  color: var(--navy);
+  font-weight: 600;
+}
+.week-links a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--gold);
+}
+.week-links svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--gold-dark);
+}
+.week-card--between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+.week-card--between .label {
+  margin-bottom: 6px;
+}
+@media (min-width: 960px) {
+  .week-card {
+    padding: 36px 40px;
+  }
+  .week-note p {
+    font-size: 17.5px;
+  }
+  .week-links {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .week-gathering {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+  }
+  .week-gathering .label {
+    flex-basis: 100%;
+  }
+}
+/* Past weeks: the month a run of weeks belongs to */
+.weeks-month {
+  margin: 14px 0 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 24px;
+  color: var(--navy);
+}
+
+/* The Table: this week's question is pinned above the posts on a phone, beside them on a wide screen. */
+.question-card--side {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .question-card--top {
+    display: none;
+  }
+  .question-card--side {
+    display: block;
+  }
+}
+/* Leah's Desk, the year of weekly notes: the line above each week's title */
+.week-desk-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+}

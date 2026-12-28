@@ -13,6 +13,36 @@ export const SAMPLE_DOMAIN = "example.com";
 const SAMPLE_PREFIX = "sample/";
 const SAMPLE_FEB_NOTE = "You don't need more time this month. You need more of you in the time you have. Start small, and be kind to yourself while you do.";
 const SAMPLE_QUESTION = "What gave you energy this week that you didn't expect?";
+// Stand ins for This Week from Leah, so the preview has a card, an earlier week and a week to come.
+// They say plainly that they are samples: Leah's own notes are never in this repo.
+const SAMPLE_WEEK_TITLE = "A sample note";
+const SAMPLE_WEEK_QUESTION = "A sample question";
+const SAMPLE_WEEKS = [
+  {
+    week: "2027-02-01",
+    title: `${SAMPLE_WEEK_TITLE} from an earlier week`,
+    note: "This is a stand in for one of Leah's Monday notes, here so the preview has an earlier week to read back. A real note is a few lines, matched to the month's theme.",
+    one: "A sample of one small thing to try.",
+    question: `${SAMPLE_WEEK_QUESTION} from an earlier week: what gave you energy lately?`,
+    line: "A sample line to carry through the week.",
+  },
+  {
+    week: "2027-02-08",
+    title: `${SAMPLE_WEEK_TITLE} for this week`,
+    note: "This is a stand in for Leah's note for the week, here so the preview shows how the card reads. A real note is a few lines, matched to the month's theme, and a new one arrives each Monday morning.",
+    one: "A sample of one small thing to try this week.",
+    question: `${SAMPLE_WEEK_QUESTION} for the week: what would you love more of this month?`,
+    line: "A sample line to carry through the week.",
+  },
+  {
+    week: "2027-02-15",
+    title: `${SAMPLE_WEEK_TITLE} for a week to come`,
+    note: "This is a stand in for a note that is written and waiting. Nobody sees it until its Monday morning. This is a session week, so the gathering will show under the note.",
+    one: "A sample of one small thing to try that week.",
+    question: SAMPLE_QUESTION,
+    line: "A sample line for a week to come.",
+  },
+];
 const SAMPLE_JOIN_LINK = "https://zoom.us/j/0000000000";
 const SAMPLE_REPLAY = "https://zoom.us/rec/share/sample-january";
 /** A Blueprint note Jenna keeps to herself: only she ever sees it (the tests check Leah can't). */
@@ -67,7 +97,8 @@ export async function removeSampleWomen(sql: Sql): Promise<number> {
              and not exists (select 1 from coaching_group_members gm where gm.group_id = g.id)`;
     await tx`update months set leah_note = null where leah_note = ${SAMPLE_FEB_NOTE}`;
     await tx`update months set replay_link = null where replay_link = ${SAMPLE_REPLAY}`;
-    await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION}`;
+    await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION} or body like ${SAMPLE_WEEK_QUESTION + "%"}`;
+    await tx`update weekly_questions set title = null, note = null, one_thing = null, line = null where title like ${SAMPLE_WEEK_TITLE + "%"}`;
     await tx`update settings set value = ${tx.json("")} where key = 'default_join_link' and value = ${tx.json(SAMPLE_JOIN_LINK)}`;
   });
   for (const f of files) await deleteFile(f).catch(() => undefined);
@@ -265,6 +296,14 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
   // Leah's February note
   await sql`update months set leah_note = coalesce(leah_note, ${SAMPLE_FEB_NOTE}) where month = 2`;
   await sql`insert into weekly_questions (week_of, body) values ('2027-02-15', ${SAMPLE_QUESTION}) on conflict do nothing`;
+  // Sample weekly notes, only for a week that has no note of its own and that Leah hasn't touched. A question already there stays.
+  for (const w of SAMPLE_WEEKS) {
+    await sql`
+      insert into weekly_questions (week_of, body, title, note, one_thing, line, month)
+      values (${w.week}, ${w.question}, ${w.title}, ${w.note}, ${w.one}, ${w.line}, 2)
+      on conflict (week_of) do update set title = excluded.title, note = excluded.note, one_thing = excluded.one_thing, line = excluded.line, month = excluded.month
+      where weekly_questions.title is null and weekly_questions.edited_at is null`;
+  }
   // A stand in join link, only where Leah hasn't set her own.
   await sql`update settings set value = ${sql.json(SAMPLE_JOIN_LINK)} where key = 'default_join_link' and value = ${sql.json("")}`;
 

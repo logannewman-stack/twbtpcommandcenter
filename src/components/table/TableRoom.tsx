@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { canWrite } from "@/lib/auth";
+import { questionForWeek } from "@/lib/data/program-data";
 import { listPosts } from "@/lib/data/table";
 import { ROOMS, room as roomInfo } from "@/lib/program";
-import { now } from "@/lib/time";
+import { now, weekOf } from "@/lib/time";
 import type { Member } from "@/lib/types";
 import { Composer } from "./Composer";
 import { PostCard } from "./PostCard";
+import { TableQuestion } from "./TableQuestion";
 import { TableSide } from "./TableSide";
 
 export async function TableRoom({ me, roomKey }: { me: Member; roomKey: string | null }) {
@@ -13,6 +15,8 @@ export async function TableRoom({ me, roomKey }: { me: Member; roomKey: string |
   const info = roomKey ? roomInfo(roomKey) : null;
   const writable = canWrite(me);
   const today = now();
+  // Leah's question for the week she is in: it turns over on Monday at 6 a.m. her time.
+  const question = await questionForWeek(weekOf(today, me.time_zone));
   return (
     <div className="stack">
       <header className="page-head">
@@ -36,6 +40,7 @@ export async function TableRoom({ me, roomKey }: { me: Member; roomKey: string |
       </nav>
       <div className="grid grid-main-side">
         <div className="stack">
+          {question && <TableQuestion question={question} where="top" />}
           {writable && <Composer rooms={ROOMS.map((r) => ({ key: r.key, name: r.name, prompt: r.prompt, hint: r.hint }))} fixedRoom={roomKey ?? undefined} />}
           {roomKey === "heart" && (
             <p className="notice notice--soft small">What&apos;s shared here stays here. Emails only ever say there&apos;s a new post, never what it says.</p>
@@ -46,7 +51,7 @@ export async function TableRoom({ me, roomKey }: { me: Member; roomKey: string |
             <p className="empty">Nothing here yet. Be the first to pull up a chair.</p>
           )}
         </div>
-        <TableSide me={me} />
+        <TableSide me={me} question={question} />
       </div>
     </div>
   );

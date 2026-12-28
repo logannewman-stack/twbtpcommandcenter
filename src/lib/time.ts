@@ -91,6 +91,29 @@ export function mondayOf(date: Date, tz: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** This Week from Leah and the question of the week change on Mondays at this hour, her time. */
+export const WEEK_TURNS_AT_HOUR = 6;
+
+/**
+ * YYYY-MM-DD of the Monday whose week is showing for her right now. A week starts on Monday at
+ * 6 a.m. in her own time zone, so before then she still has last week's.
+ */
+export function weekOf(date: Date, tz: string): string {
+  return mondayOf(new Date(date.getTime() - WEEK_TURNS_AT_HOUR * 3_600_000), tz);
+}
+
+/** YYYY-MM-DD some days after (or before) another. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "January 11" for a YYYY-MM-DD, with no time zone involved. */
+export function formatIsoDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
+}
+
 /** Midnight at the start of the next Monday in her time zone (for "Take a quiet week"). */
 export function nextMondayStart(date: Date, tz: string): Date {
   const p = zonedParts(date, tz);

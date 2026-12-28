@@ -3,8 +3,9 @@ import { sql } from "../db";
 import type { FridaySummaryData } from "../email/templates";
 import { canSee, type LibraryItem } from "../library";
 import { MONTH_NAMES } from "../program";
-import { formatDayLong, formatTimeRange, mondayOf, programMonth, zonedParts } from "../time";
+import { formatDayLong, formatTimeRange, programMonth, weekOf, zonedParts } from "../time";
 import { getMonth, nextSession, questionForWeek } from "./program-data";
+import { weekRow } from "./weekly";
 
 type Recipient = { id: string; first_name: string; level: string; role: string; time_zone: string };
 
@@ -61,6 +62,8 @@ export async function buildFridaySummary(member: Recipient, at: Date): Promise<F
   birthdays.sort((a, b) => order(a) - order(b));
 
   const [note] = await sql<{ body: string }[]>`select body from summary_notes where week_of = ${friday}`;
+  // This Week from Leah: her line for the week closes the email.
+  const week = await weekRow(weekOf(at, tz));
 
   const visions = wall.filter((w) => w.kind === "vision");
   const gratitudes = wall.filter((w) => w.kind === "gratitude").length;
@@ -85,7 +88,8 @@ export async function buildFridaySummary(member: Recipient, at: Date): Promise<F
     wallHighlights,
     birthdays: birthdays.map((b) => `${b.first_name} on ${MONTH_NAMES[b.birthday_month - 1]} ${b.birthday_day}`),
     leahNote: note?.body ?? null,
-    question: await questionForWeek(mondayOf(at, tz)),
+    question: await questionForWeek(weekOf(at, tz)),
+    weekLine: week?.line?.trim() ? { title: week.title, line: week.line.trim() } : null,
   };
 }
 

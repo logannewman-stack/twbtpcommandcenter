@@ -200,6 +200,40 @@ times (`TOUR_ASK_GAP_DAYS`, `TOUR_ASKS_MAX`). Anyone who was here before the off
 is asked the next time she opens the site. **Take the tour** in Get to Know Me, My Account and the first visit guide on
 Welcome opens it anytime. Sample and example accounts are marked as having taken it, so the preview never opens on it.
 
+## This Week from Leah
+
+A short note from Leah for every Monday of the year: a title, the note, one thing to try, a question for the Table, and a
+line to carry. It is one row for each week in `weekly_questions`, the table that already held the week's question
+(`db/migrations/013_weekly_notes.sql` adds the other columns).
+
+- **Welcome** has the card, first on the page: a small gold label (month, season, theme), the title, the note, **One thing,
+  if you'd like**, and the line in the quote style. Under it, links to the month's Blueprint pages, the month's book (only
+  for a woman whose latest Book Club answer is yes) and **Past weeks**.
+- **A session week** shows the gathering under the note with the same Join button as the calendar, in her own time zone,
+  until the session is over. It comes from the `months` calendar, so it follows a date Leah moves. Any other gathering (the
+  day at Pier Sixty-Six) shows as Leah wrote it.
+- **The Table** pins that week's question as This week's question from Leah, above the posts on a phone and beside them on
+  a wide screen. One row for each week means a question is never posted twice.
+- **Friday's summary** closes with the week's line. A quiet week pauses the email as before; the card on Welcome still changes.
+- **It changes on Monday at 6 a.m. in each woman's own time zone** (`weekOf` in `src/lib/time.ts`). No job runs: the week
+  is worked out when the page is read, so nothing can fail to post. **Past weeks** (`/weeks`) keeps every earlier note,
+  newest first. A week still to come is never read by a member's page.
+- **Leah's Desk, This Week from Leah** (`/desk/weeks`): the whole year, a form for each week, and **Swap two weeks**, which
+  trades the words and leaves each week its date, month and gathering. A week changed here is marked as hers.
+- **Load the year's file**, on the same page, takes the sheet saved as CSV and follows the same rules as the deploy (below),
+  so Leah can bring in a corrected file herself.
+- **Tone:** nothing here is a task. No due dates, no boxes to tick, nothing counted.
+
+**Loading the year.** Leah's notes are her own words and this repository is public, so they are never committed. Set
+`WEEKLY_NOTES` in Vercel (Production, Sensitive) to her file, as it is or as `gzip:` and the gzipped file in base64
+(`.env.example` has the one line command; the whole year is about 16 KB that way), or in pieces as `WEEKLY_NOTES_1`,
+`WEEKLY_NOTES_2` and so on, each holding the sheet's first row and some of its weeks. The next production deploy brings it
+in (`src/lib/setup/weekly-import.ts`), once for each version of the file, and logs counts and dates only. Loading never
+undoes Leah's work: a week she changed in her Desk is left exactly as it is, and a question already posted for a week (the
+three launch questions) stays and gains its note. The session column is only checked against the calendar; the deploy log
+says how many session weeks match. The status page shows how many weeks have a note, never a word of one. The preview and
+the sample women carry three stand in weeks that say plainly that they are samples; Remove sample women takes them out.
+
 ## The private line (The Concierge Year and coaching)
 
 Women in The Concierge Year, and anyone Leah coaches one on one, see **My line to Leah** in the menu (Concierge women also

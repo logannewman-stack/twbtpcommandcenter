@@ -16,6 +16,7 @@ import { apartPairs, checkPeople, describePeopleCheck, peopleRows } from "../src
 import { tidyDoubles } from "../src/lib/setup/people-merge";
 import { importMemberList, readMemberListSetting } from "../src/lib/setup/people-import";
 import { LIBRARY, seedProgram } from "../src/lib/setup/program-seed";
+import { describeWeeklyImport, importWeeklyNotes, readWeeklyParts } from "../src/lib/setup/weekly-import";
 import { loadEnv } from "./lib/load-env";
 
 loadEnv();
@@ -133,6 +134,28 @@ async function libraryFromBlob() {
   }
 }
 
+// WEEKLY_NOTES in Vercel: Leah's file of weekly notes (This Week from Leah), loaded once for each
+// version of the file. Her words never go into this repo or the log: numbers and dates only. A week
+// she changed in Leah's Desk is left as she has it. Never stops the deploy.
+async function weeklyNotes() {
+  try {
+    const { text: file, set, unreadable } = readWeeklyParts(process.env);
+    // Set but unreadable (a piece of the value missing, say): say which setting, never what it holds.
+    if (unreadable.length) console.log(`Weekly notes: ${unreadable.join(", ")} could not be read, so nothing was loaded from ${unreadable.length === 1 ? "it" : "them"}.`);
+    if (set.length > 1) console.log(`Weekly notes: read from ${set.length - unreadable.length} of ${set.length} settings.`);
+    if (file) {
+      const done = await importWeeklyNotes(sql, file);
+      console.log(done ? describeWeeklyImport(done) : "Weekly notes: this version of the file was already loaded.");
+    }
+    const [n] = await sql<{ weeks: number; first: string | null; last: string | null }[]>`
+      select count(*)::int as weeks, to_char(min(week_of), 'FMMonth FMDD') as first, to_char(max(week_of), 'FMMonth FMDD') as last
+      from weekly_questions where coalesce(trim(note), '') <> ''`;
+    console.log(n.weeks ? `Weekly notes: ${n.weeks} weeks have a note, ${n.first} through ${n.last}.` : "Weekly notes: none yet. Set WEEKLY_NOTES in Vercel, or write them in Leah's Desk.");
+  } catch (e) {
+    console.log(`Weekly notes: not loaded this time (${(e as Error).message}). The next deploy tries again.`);
+  }
+}
+
 async function main() {
   await seedProgram(
     sql,
@@ -152,6 +175,7 @@ async function main() {
         : "Member list: this version was already added.",
     );
   }
+  await weeklyNotes();
   if (libraryDirArg) await uploadLibrary(libraryDirArg.split("=")[1]);
   await libraryFromBlob();
   await peopleReport();

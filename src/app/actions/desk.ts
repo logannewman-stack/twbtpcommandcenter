@@ -14,7 +14,7 @@ import { sendEmail, wantsEmail } from "@/lib/email/send";
 import { blueprintReadyEmail } from "@/lib/email/templates";
 import { CAPACITY_KEYS, LIBRARY_GROUPS } from "@/lib/program";
 import { deleteFile, putFile } from "@/lib/storage";
-import { mondayOf, now, zonedToUtc } from "@/lib/time";
+import { mondayOf, now, weekOf, zonedToUtc } from "@/lib/time";
 import { env } from "@/lib/env";
 import { fillSampleWomen, realWomenCount, removeSampleWomen } from "@/lib/sample-women";
 
@@ -122,12 +122,13 @@ export async function postWeeklyQuestion(_prev: DeskState, form: FormData): Prom
   const me = await requireAdmin();
   const body = z.string().trim().min(1).max(300).safeParse(form.get("question"));
   if (!body.success) return { error: "Write the question first." };
-  const week = String(form.get("week_of") || mondayOf(now(), me.time_zone));
+  const week = String(form.get("week_of") || weekOf(now(), me.time_zone));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return { error: "Choose a week." };
   const monday = mondayOf(new Date(`${week}T12:00:00Z`), "UTC");
+  // Marked as hers, so loading her file of weekly notes again never puts the old question back.
   await sql`
-    insert into weekly_questions (week_of, body) values (${monday}, ${body.data})
-    on conflict (week_of) do update set body = excluded.body`;
+    insert into weekly_questions (week_of, body, edited_at) values (${monday}, ${body.data}, now())
+    on conflict (week_of) do update set body = excluded.body, edited_at = now(), updated_at = now()`;
   revalidateAll();
   return { ok: true, message: "Posted at the Table." };
 }

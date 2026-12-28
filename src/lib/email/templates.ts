@@ -392,6 +392,8 @@ export type FridaySummaryData = {
   birthdays: string[];
   leahNote: string | null;
   question: string | null;
+  /** This Week from Leah: the week's title and its line. */
+  weekLine?: { title: string | null; line: string } | null;
 };
 
 export function fridaySummaryEmail(d: FridaySummaryData): Rendered {
@@ -430,6 +432,10 @@ export function fridaySummaryEmail(d: FridaySummaryData): Rendered {
   if (d.question) {
     body += label("This week's question from Leah") + quote(d.question);
     text.push("This week's question from Leah", d.question, "");
+  }
+  if (d.weekLine) {
+    body += label(d.weekLine.title ? `This Week from Leah · ${d.weekLine.title}` : "This Week from Leah") + quote(d.weekLine.line);
+    text.push(d.weekLine.title ? `This Week from Leah: ${d.weekLine.title}` : "This Week from Leah", d.weekLine.line, "");
   }
   text.push(loungeUrl("/"));
   return {

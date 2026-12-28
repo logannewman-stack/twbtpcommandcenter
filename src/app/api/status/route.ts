@@ -180,6 +180,23 @@ export async function GET() {
       });
     }
   }
+  if (dbOk && !demo) {
+    // This Week from Leah: how many weeks are written, never a word of them.
+    const [notes] = await sql<{ weeks: number; first: string | null; last: string | null; edited: number }[]>`
+      select count(*)::int as weeks, to_char(min(week_of), 'FMMonth FMDD') as first, to_char(max(week_of), 'FMMonth FMDD') as last,
+             count(*) filter (where edited_at is not null)::int as edited
+      from weekly_questions where coalesce(trim(note), '') <> ''`.catch(() => []);
+    if (notes) {
+      invite.push({
+        name: "This Week from Leah",
+        ok: notes.weeks > 0,
+        later: true,
+        detail: notes.weeks
+          ? `${notes.weeks} ${notes.weeks === 1 ? "week has" : "weeks have"} a note, ${notes.first} through ${notes.last}${notes.edited ? `, ${notes.edited} changed by hand in Leah's Desk` : ""}. Each arrives Monday at 6 a.m. in her own time zone.`
+          : "No weekly notes yet. Set WEEKLY_NOTES in Vercel and redeploy, or write them in Leah's Desk.",
+      });
+    }
+  }
   if (pass) invite.push({ name: "Preview pass", ok: !live, detail: "Still on. Delete PREVIEW_PASS in Vercel once email works." });
   invite.push({
     name: "Own address",

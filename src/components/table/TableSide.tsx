@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { askMeAbout } from "@/lib/data/profiles";
-import { questionForWeek } from "@/lib/data/program-data";
 import { buddiesOf, notesBetween } from "@/lib/data/table";
 import { seasonOf } from "@/lib/program";
-import { mondayOf, now, programMonth, timeAgo } from "@/lib/time";
+import { now, programMonth, timeAgo } from "@/lib/time";
 import type { Member } from "@/lib/types";
 import { SendNote } from "@/components/SendNote";
-import { CompassRose } from "@/components/Icons";
+import { TableQuestion } from "./TableQuestion";
 import { curly } from "@/lib/typeset";
 
-export async function TableSide({ me }: { me: Member }) {
+export async function TableSide({ me, question }: { me: Member; question: string | null }) {
   const today = now();
   const season = seasonOf(programMonth(today, me.time_zone));
-  const question = await questionForWeek(mondayOf(today, me.time_zone));
   const buddies = await buddiesOf(me.id, season);
   const notes = await notesBetween(me.id, buddies.map((b) => b.id));
   const asks = await askMeAbout();
@@ -20,18 +18,7 @@ export async function TableSide({ me }: { me: Member }) {
 
   return (
     <aside className="stack" aria-label="This week at the Table">
-      {question && (
-        <section className="card card--navy question-card" aria-labelledby="question">
-          <CompassRose />
-          <p className="label" id="question">
-            This week&apos;s question from Leah
-          </p>
-          <p className="quote">{curly(question)}</p>
-          <p className="small" style={{ margin: "12px 0 0", color: "rgba(251,248,242,0.7)" }}>
-            Answer at the Table, or just sit with it this week.
-          </p>
-        </section>
-      )}
+      {question && <TableQuestion question={question} where="side" />}
 
       <section className="card" id="buddy" aria-labelledby="buddy-title" style={{ scrollMarginTop: 20 }}>
         <p className="label" id="buddy-title">

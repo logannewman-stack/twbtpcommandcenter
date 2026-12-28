@@ -134,6 +134,7 @@ function loungeTour(who: TourWho): TourStop[] {
       title: "Welcome",
       body: "Your home page: where you are in the year, and what comes next.",
       points: [
+        "This Week from Leah is a short note that changes every Monday morning. Past weeks keeps the earlier ones.",
         "Next gathering counts down to the Friday session. Join the session appears 15 minutes before it starts.",
         "Add to my calendar puts the year into Google, Apple or Outlook, and keeps itself up to date.",
         "Once a replay is posted, you can watch the session again from here.",
@@ -376,6 +377,7 @@ function deskTour(who: TourWho): TourStop[] {
       points: [
         "Upload a Blueprint: her PDF, scores, statement, true north and word, with an email to tell her.",
         "Post this month's note and Post this week's question.",
+        "This Week from Leah, at the top: the year's Monday notes. Change any week, or swap two.",
         "Add to the Library.",
         "Set session dates and links: the join link, the replay, the theme, the book and the pages.",
       ],

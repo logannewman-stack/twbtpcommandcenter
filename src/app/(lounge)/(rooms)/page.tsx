@@ -4,13 +4,16 @@ import { mainCalendarLinks } from "@/lib/calendar-links";
 import { sql } from "@/lib/db";
 import { getMonths, getSetting, joinLinkFor, nextSession } from "@/lib/data/program-data";
 import { openTasks, roomUnread } from "@/lib/data/rooms";
+import { hasNote, hasWeeksBefore, weekRow } from "@/lib/data/weekly";
 import { MONTH_NAMES, ONE_THINGS, PROGRAM_NAME, SEASON_NAMES, seasonOf } from "@/lib/program";
 import { signedUrl } from "@/lib/storage";
-import { formatMonthDay, formatTimeRange, now, programMonth, timeAgo, zonedParts } from "@/lib/time";
+import { formatDayLong, formatMonthDay, formatTimeRange, now, programMonth, timeAgo, weekOf, zonedParts } from "@/lib/time";
+import { sessionInWeek, weekMonth } from "@/lib/weekly";
 import { CalendarButton } from "@/components/CalendarButton";
 import { CompassRose, Icon } from "@/components/Icons";
 import { OneThing } from "@/components/OneThing";
 import { QuietWeek } from "@/components/QuietWeek";
+import { WeekCard } from "@/components/WeekCard";
 import { YearStrip } from "@/components/YearStrip";
 import { FirstVisitGuide } from "./FirstVisitGuide";
 import { JoinButton } from "./JoinButton";
@@ -51,6 +54,21 @@ export default async function WelcomePage() {
   const firstPage = thisMonth.blueprint_pages[0]?.page;
 
   const [one] = await sql<{ choice: string }[]>`select choice from one_things where member_id = ${me.id} and month = ${month}`;
+
+  // This Week from Leah: the note for the week she is in. It changes on Monday at 6 a.m. her time,
+  // and a week still to come is never read here.
+  const week = weekOf(today, tz);
+  const found = await weekRow(week);
+  const thisWeek = hasNote(found) ? found : null;
+  const earlierWeeks = await hasWeeksBefore(week);
+  const weekMonthRow = thisWeek ? (months.find((m) => m.month === weekMonth(thisWeek)) ?? thisMonth) : thisMonth;
+  // On a session week the gathering shows under the note, from the calendar, until it is over.
+  const gathering = thisWeek ? sessionInWeek(months, week) : null;
+  const gatheringAhead = gathering && today.getTime() < gathering.session_at.getTime() + gathering.session_minutes * 60_000 ? gathering : null;
+  const gatheringLink = gatheringAhead ? await joinLinkFor(gatheringAhead) : null;
+  // The month's book is for the women who said "Count me in" (her latest answer, as her Book Club calendar reads it).
+  const [bookClub] = thisWeek?.book ? await sql<{ opted_in: boolean }[]>`select opted_in from book_club where member_id = ${me.id} order by month desc limit 1` : [];
+  const weekPage = weekMonthRow.blueprint_pages[0]?.page;
 
   // Her room with Leah: what's waiting for her there, if anything.
   const [roomTasks, roomNew] = await Promise.all([openTasks(me.id), roomUnread(me)]);
@@ -121,6 +139,90 @@ export default async function WelcomePage() {
           <p className="signature">Leah</p>
         </section>
       )}
+
+      {thisWeek ? (
+        <WeekCard
+          week={thisWeek}
+          name="This Week from Leah"
+          id="this-week"
+          monthTheme={weekMonthRow.theme}
+          gathering={
+            gatheringAhead ? (
+              <div className="week-gathering">
+                <p className="label">We gather this week</p>
+                <p className="week-gathering-when">
+                  {formatDayLong(gatheringAhead.session_at, tz)}, {formatTimeRange(gatheringAhead.session_at, gatheringAhead.session_minutes, tz).replace(/^Noon/, "noon")}
+                </p>
+                <JoinButton startsAt={gatheringAhead.session_at.toISOString()} minutes={gatheringAhead.session_minutes} link={gatheringLink} />
+              </div>
+            ) : thisWeek.session ? (
+              <div className="week-gathering">
+                <p className="label">Also this week</p>
+                <p className="week-gathering-when">{curly(thisWeek.session)}</p>
+              </div>
+            ) : null
+          }
+        >
+          <ul className="week-links">
+            {thisWeek.blueprint_pages && (
+              <li>
+                {bpUrl && weekPage ? (
+                  <a href={`${bpUrl}#page=${weekPage}`} target="_blank" rel="noopener noreferrer">
+                    <Icon name="blueprint" />
+                    <span>
+                      <strong>In your Blueprint</strong>
+                      {curly(thisWeek.blueprint_pages)}
+                    </span>
+                  </a>
+                ) : (
+                  <Link href="/blueprint">
+                    <Icon name="blueprint" />
+                    <span>
+                      <strong>In your Blueprint</strong>
+                      {curly(thisWeek.blueprint_pages)}
+                    </span>
+                  </Link>
+                )}
+              </li>
+            )}
+            {thisWeek.book && bookClub?.opted_in && (
+              <li>
+                <Link href="/book-club">
+                  <Icon name="book" />
+                  <span>
+                    <strong>Book Club this month</strong>
+                    {curly(thisWeek.book)}
+                  </span>
+                </Link>
+              </li>
+            )}
+            {earlierWeeks && (
+              <li>
+                <Link href="/weeks">
+                  <Icon name="year" />
+                  <span>
+                    <strong>Past weeks</strong>
+                    Read an earlier note again
+                  </span>
+                </Link>
+              </li>
+            )}
+          </ul>
+        </WeekCard>
+      ) : earlierWeeks ? (
+        <section className="card week-card week-card--between" aria-labelledby="this-week">
+          <div>
+            <p className="label week-name" id="this-week">
+              This Week from Leah
+            </p>
+            <p style={{ margin: 0 }}>No new note this week. Every earlier one is still here.</p>
+          </div>
+          <Link className="btn" href="/weeks">
+            <Icon name="year" />
+            Past weeks
+          </Link>
+        </section>
+      ) : null}
 
       <div className="grid grid-wide">
         <section className="card card--navy gathering" aria-labelledby="next-gathering">

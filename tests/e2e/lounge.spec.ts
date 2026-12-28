@@ -250,7 +250,8 @@ test("she is asked about the tour at her first sign in, and again later if she h
   await tour.getByRole("button", { name: "Yes, show me around" }).click();
   await expect(tour).toContainText("1 of");
   await expect(tour.getByRole("heading")).toHaveText("Welcome");
-  await expect(tour.getByRole("listitem").first()).toContainText("Next gathering");
+  await expect(tour.getByRole("listitem").first()).toContainText("This Week from Leah");
+  await expect(tour.getByRole("listitem").nth(1)).toContainText("Next gathering");
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour.getByRole("heading")).toHaveText("Your month");
   await tour.getByRole("button", { name: "Next" }).click();

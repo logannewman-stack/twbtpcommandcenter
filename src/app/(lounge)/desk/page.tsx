@@ -13,7 +13,7 @@ import { Icon } from "@/components/Icons";
 import { fridaySummaryEmail } from "@/lib/email/templates";
 import type { LibraryItem } from "@/lib/library";
 import { CAPACITIES, LEVELS, LIBRARY_GROUPS, MONTH_NAMES, PAYMENT_PLANS, SEASON_NAMES, levelLabel, seasonOf } from "@/lib/program";
-import { formatMonthDay, isoDate, mondayOf, now, programMonth, timeAgo, zonedParts, zonedToUtc } from "@/lib/time";
+import { formatMonthDay, isoDate, now, programMonth, timeAgo, weekOf, zonedParts, zonedToUtc } from "@/lib/time";
 import type { Member } from "@/lib/types";
 import {
   addMember,
@@ -119,7 +119,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const library = await sql<LibraryItem[]>`select * from library_items order by group_key, sort, title`;
   const defaultJoin = await getSetting<string>("default_join_link", "");
   const [question] = await sql<{ body: string; week_of: string }[]>`
-    select body, to_char(week_of, 'YYYY-MM-DD') as week_of from weekly_questions where week_of = ${mondayOf(today, tz)}`;
+    select body, to_char(week_of, 'YYYY-MM-DD') as week_of from weekly_questions where week_of = ${weekOf(today, tz)}`;
 
   // Friday summary preview for the coming Friday at 6 a.m.
   const ahead = (5 - p.weekday + 7) % 7 || (p.hour >= 6 ? 7 : 0);
@@ -179,6 +179,10 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           <Link className="btn" href="/desk/people">
             <Icon name="people" />
             People and invitations
+          </Link>
+          <Link className="btn" href="/desk/weeks">
+            <Icon name="letter" />
+            This Week from Leah
           </Link>
         </div>
       </header>
@@ -354,9 +358,12 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
               </label>
               <label className="field">
                 <span>For the week of</span>
-                <input type="date" name="week_of" defaultValue={mondayOf(today, tz)} />
+                <input type="date" name="week_of" defaultValue={weekOf(today, tz)} />
               </label>
             </DeskForm>
+            <p className="small" style={{ margin: "14px 0 0" }}>
+              The whole week, with its note, is in <Link href="/desk/weeks">This Week from Leah</Link>.
+            </p>
           </Disclosure>
 
           <Disclosure title="Add to the Library" hint="A PDF or a link, the group, who sees it and which months it is a pick.">
