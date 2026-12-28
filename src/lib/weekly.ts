@@ -42,6 +42,21 @@ const COLUMNS: Record<string, keyof WeekWords> = {
   blueprint_pages: "blueprintPages",
 };
 
+/**
+ * The text of a file a spreadsheet saved. Most save as UTF-8. Excel's plain "CSV" is Windows 1252
+ * and its "Unicode Text" is UTF-16, and read as UTF-8 those would turn every curly apostrophe into
+ * a broken mark, so each is read as what it is.
+ */
+export function readSheetBytes(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /** Rows of cells from comma separated text, or from cells copied out of a sheet (tab separated). */
 export function readCells(text: string): string[][] {
   const t = text.replace(/^\uFEFF/, "");

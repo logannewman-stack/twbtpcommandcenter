@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fridaySummaryEmail, type FridaySummaryData } from "@/lib/email/templates";
 import { describeWeeklyImport, readWeeklyParts, readWeeklySetting, type WeeklyImport } from "@/lib/setup/weekly-import";
 import { addDays, formatIsoDay, mondayOf, weekOf } from "@/lib/time";
-import { isMonday, paragraphs, parseWeeklyFile, readCells, sessionInWeek, shortTheme, weekLabel, weekMonth, workshopInWeek } from "@/lib/weekly";
+import { isMonday, paragraphs, parseWeeklyFile, readCells, readSheetBytes, sessionInWeek, shortTheme, weekLabel, weekMonth, workshopInWeek } from "@/lib/weekly";
 import { SAMPLE_WEEKLY_NOTES, WEEKLY_HEADER, weeklyRow } from "../fixtures/weekly-notes";
 
 describe("This Week from Leah: the week turns over on Monday at 6 a.m. her time", () => {
@@ -72,6 +72,20 @@ describe("Leah's file of weekly notes", () => {
     expect(r.problems.join(" ")).not.toMatch(/Not a Monday|The same week twice/);
   });
 
+  it("is read as what the spreadsheet saved: UTF-8, Excel's plain CSV (Windows 1252) or its Unicode Text (UTF-16)", () => {
+    const text = "week_of,title\n2027-01-04,Leah\u2019s \u201cmade up\u201d title \u2026 caf\u00e9";
+    expect(readSheetBytes(Buffer.from(text, "utf8"))).toBe(text);
+    expect(readSheetBytes(Buffer.from(`\uFEFF${text}`, "utf8")).replace(/^\uFEFF/, "")).toBe(text);
+    // Windows 1252: one byte each for the curly marks, which are not valid UTF-8 on their own.
+    const cp1252: Record<string, number> = { "\u2019": 0x92, "\u201c": 0x93, "\u201d": 0x94, "\u2026": 0x85, "\u00e9": 0xe9 };
+    const older = Uint8Array.from([...text].map((c) => cp1252[c] ?? c.charCodeAt(0)));
+    expect(readSheetBytes(older)).toBe(text);
+    expect(readSheetBytes(older)).not.toContain("\uFFFD");
+    // UTF-16, as Excel's "Unicode Text" saves it, with its byte order mark.
+    const wide = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    expect(readSheetBytes(wide).replace(/^\uFEFF/, "")).toBe(text);
+  });
+
   it("comes out of the Vercel setting plain, gzipped or in base64, and gives nothing for a broken one", () => {
     expect(readWeeklySetting(undefined)).toBe("");
     expect(readWeeklySetting(SAMPLE_WEEKLY_NOTES)).toBe(SAMPLE_WEEKLY_NOTES);
@@ -89,6 +103,11 @@ describe("Leah's file of weekly notes", () => {
     expect(whole.set).toEqual(["WEEKLY_NOTES_1", "WEEKLY_NOTES_2"]);
     expect(whole.unreadable).toEqual([]);
     expect(parseWeeklyFile(whole.text).weeks.map((w) => w.weekOf)).toEqual(["2027-01-11", "2027-03-01", "2027-03-22", "2027-09-20"]);
+    // A note of two paragraphs keeps the empty line between them, in whichever piece it rides.
+    expect(paragraphs(parseWeeklyFile(whole.text).weeks[1].note)).toEqual(["First paragraph of a made up note.", "Second paragraph."]);
+    // Pieces saved from a sheet (a byte order mark, an empty line at the end) read the same.
+    const fromSheet = `gzip:${gzipSync(Buffer.from(`\uFEFF${[lines[0], ...lines.slice(3)].join("\r\n")}\r\n\r\n`)).toString("base64")}`;
+    expect(readWeeklyParts({ WEEKLY_NOTES_1: one, WEEKLY_NOTES_2: fromSheet }).text).toBe(whole.text);
     // Base64 may be broken into lines or spaced out, as a settings page might leave it.
     const spaced = `gzip:${two.slice(5).replace(/(.{40})/g, "$1 \n")}`;
     expect(readWeeklyParts({ WEEKLY_NOTES_1: one, WEEKLY_NOTES_2: spaced }).text).toBe(whole.text);

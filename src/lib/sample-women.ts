@@ -97,7 +97,10 @@ export async function removeSampleWomen(sql: Sql): Promise<number> {
              and not exists (select 1 from coaching_group_members gm where gm.group_id = g.id)`;
     await tx`update months set leah_note = null where leah_note = ${SAMPLE_FEB_NOTE}`;
     await tx`update months set replay_link = null where replay_link = ${SAMPLE_REPLAY}`;
-    await tx`delete from weekly_questions where body = ${SAMPLE_QUESTION} or body like ${SAMPLE_WEEK_QUESTION + "%"}`;
+    // Only the samples' own weeks go. A week that carries a note of Leah's stays, whatever its question says.
+    await tx`
+      delete from weekly_questions where (body = ${SAMPLE_QUESTION} or body like ${SAMPLE_WEEK_QUESTION + "%"})
+        and (coalesce(trim(title), '') = '' or title like ${SAMPLE_WEEK_TITLE + "%"})`;
     await tx`update weekly_questions set title = null, note = null, one_thing = null, line = null where title like ${SAMPLE_WEEK_TITLE + "%"}`;
     await tx`update settings set value = ${tx.json("")} where key = 'default_join_link' and value = ${tx.json(SAMPLE_JOIN_LINK)}`;
   });

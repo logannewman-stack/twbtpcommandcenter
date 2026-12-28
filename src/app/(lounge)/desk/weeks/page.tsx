@@ -29,10 +29,12 @@ const blank = (week_of: string): WeekRow => ({
 });
 
 /** The whole year of weekly notes, for Leah and her team: change any week, or swap two. */
-export default async function DeskWeeksPage() {
+export default async function DeskWeeksPage({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const me = await requireAdmin();
   const tz = me.time_zone;
   const current = weekOf(now(), tz);
+  // Coming back from a look at one week: that week is open, ready to change.
+  const { open: asked } = await searchParams;
   const kept = await allWeeks();
   const months = await getMonths();
   // The week she is in always has a place to write, even before her file is loaded.
@@ -56,7 +58,7 @@ export default async function DeskWeeksPage() {
         <h1 className="page-title">A note for every Monday.</h1>
         <p className="page-lede">
           Each note arrives on its own, Monday at 6 a.m. in every woman&apos;s own time zone: the card on Welcome, and the question at the Table. Change any week
-          here. She only ever sees this week and the ones before it.
+          here, and open one to see it just as she will. She only ever sees this week and the ones before it.
         </p>
         <p className="small" style={{ marginTop: 12 }}>
           {written.length
@@ -138,7 +140,7 @@ export default async function DeskWeeksPage() {
         return (
           <div key={w.week_of} className="stack" id={`week-${w.week_of}`} style={{ scrollMarginTop: 20 }}>
             {newMonth && <h2 className="weeks-month">{heading(w)}</h2>}
-            <details className="card disclosure" open={isCurrent}>
+            <details className="card disclosure" open={isCurrent || w.week_of === asked}>
               <summary style={{ minHeight: 44 }}>
                 <span className="small week-desk-when">
                   Week of {formatIsoDay(w.week_of)}
@@ -152,6 +154,12 @@ export default async function DeskWeeksPage() {
                 {hasNote(w) && <span className="small">{weekLabel(w, months.find((m) => m.month === weekMonth(w))?.theme)}</span>}
               </summary>
               <div style={{ marginTop: 16 }}>
+                {hasNote(w) && (
+                  <Link className="week-desk-see" href={`/desk/weeks/${w.week_of}`}>
+                    <Icon name="eye" />
+                    See this week as she will
+                  </Link>
+                )}
                 {/* Keyed on the week's words, so after a swap each form starts again from what is saved. */}
                 <DeskForm key={[w.title, w.note, w.one_thing, w.body, w.line, w.session].join("\u0001")} action={saveWeek} submit="Save this week">
                   <input type="hidden" name="week_of" value={w.week_of} />

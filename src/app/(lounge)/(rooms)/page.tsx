@@ -7,13 +7,13 @@ import { openTasks, roomUnread } from "@/lib/data/rooms";
 import { hasNote, hasWeeksBefore, weekRow } from "@/lib/data/weekly";
 import { MONTH_NAMES, ONE_THINGS, PROGRAM_NAME, SEASON_NAMES, seasonOf } from "@/lib/program";
 import { signedUrl } from "@/lib/storage";
-import { formatDayLong, formatMonthDay, formatTimeRange, now, programMonth, timeAgo, weekOf, zonedParts } from "@/lib/time";
+import { formatMonthDay, formatTimeRange, now, programMonth, timeAgo, weekOf, zonedParts } from "@/lib/time";
 import { sessionInWeek, weekMonth } from "@/lib/weekly";
 import { CalendarButton } from "@/components/CalendarButton";
 import { CompassRose, Icon } from "@/components/Icons";
 import { OneThing } from "@/components/OneThing";
 import { QuietWeek } from "@/components/QuietWeek";
-import { WeekCard } from "@/components/WeekCard";
+import { ThisWeek } from "@/components/ThisWeek";
 import { YearStrip } from "@/components/YearStrip";
 import { FirstVisitGuide } from "./FirstVisitGuide";
 import { JoinButton } from "./JoinButton";
@@ -141,74 +141,17 @@ export default async function WelcomePage() {
       )}
 
       {thisWeek ? (
-        <WeekCard
+        <ThisWeek
           week={thisWeek}
-          name="This Week from Leah"
-          id="this-week"
           monthTheme={weekMonthRow.theme}
-          gathering={
-            gatheringAhead ? (
-              <div className="week-gathering">
-                <p className="label">We gather this week</p>
-                <p className="week-gathering-when">
-                  {formatDayLong(gatheringAhead.session_at, tz)}, {formatTimeRange(gatheringAhead.session_at, gatheringAhead.session_minutes, tz).replace(/^Noon/, "noon")}
-                </p>
-                <JoinButton startsAt={gatheringAhead.session_at.toISOString()} minutes={gatheringAhead.session_minutes} link={gatheringLink} />
-              </div>
-            ) : thisWeek.session ? (
-              <div className="week-gathering">
-                <p className="label">Also this week</p>
-                <p className="week-gathering-when">{curly(thisWeek.session)}</p>
-              </div>
-            ) : null
-          }
-        >
-          <ul className="week-links">
-            {thisWeek.blueprint_pages && (
-              <li>
-                {bpUrl && weekPage ? (
-                  <a href={`${bpUrl}#page=${weekPage}`} target="_blank" rel="noopener noreferrer">
-                    <Icon name="blueprint" />
-                    <span>
-                      <strong>In your Blueprint</strong>
-                      {curly(thisWeek.blueprint_pages)}
-                    </span>
-                  </a>
-                ) : (
-                  <Link href="/blueprint">
-                    <Icon name="blueprint" />
-                    <span>
-                      <strong>In your Blueprint</strong>
-                      {curly(thisWeek.blueprint_pages)}
-                    </span>
-                  </Link>
-                )}
-              </li>
-            )}
-            {thisWeek.book && bookClub?.opted_in && (
-              <li>
-                <Link href="/book-club">
-                  <Icon name="book" />
-                  <span>
-                    <strong>Book Club this month</strong>
-                    {curly(thisWeek.book)}
-                  </span>
-                </Link>
-              </li>
-            )}
-            {earlierWeeks && (
-              <li>
-                <Link href="/weeks">
-                  <Icon name="year" />
-                  <span>
-                    <strong>Past weeks</strong>
-                    Read an earlier note again
-                  </span>
-                </Link>
-              </li>
-            )}
-          </ul>
-        </WeekCard>
+          tz={tz}
+          gathering={gatheringAhead}
+          joinLink={gatheringLink}
+          blueprintHref={bpUrl && weekPage ? `${bpUrl}#page=${weekPage}` : null}
+          bookClub={Boolean(bookClub?.opted_in)}
+          bookIsThisMonth={weekMonthRow.month === month}
+          earlierWeeks={earlierWeeks}
+        />
       ) : earlierWeeks ? (
         <section className="card week-card week-card--between" aria-labelledby="this-week">
           <div>

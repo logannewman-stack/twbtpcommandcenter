@@ -211,17 +211,22 @@ line to carry. It is one row for each week in `weekly_questions`, the table that
   for a woman whose latest Book Club answer is yes) and **Past weeks**.
 - **A session week** shows the gathering under the note with the same Join button as the calendar, in her own time zone,
   until the session is over. It comes from the `months` calendar, so it follows a date Leah moves. Any other gathering (the
-  day at Pier Sixty-Six) shows as Leah wrote it.
+  day at Pier Sixty-Six) shows as Leah wrote it, under **Also this week**, beside the session when a week has both.
 - **The Table** pins that week's question as This week's question from Leah, above the posts on a phone and beside them on
-  a wide screen. One row for each week means a question is never posted twice.
+  a wide screen. One row for each week means a question is never posted twice. Before the first week arrives there is no
+  question yet: `questionForWeek` never reaches for a week still to come, at the Table or in Friday's email.
 - **Friday's summary** closes with the week's line. A quiet week pauses the email as before; the card on Welcome still changes.
 - **It changes on Monday at 6 a.m. in each woman's own time zone** (`weekOf` in `src/lib/time.ts`). No job runs: the week
   is worked out when the page is read, so nothing can fail to post. **Past weeks** (`/weeks`) keeps every earlier note,
   newest first. A week still to come is never read by a member's page.
 - **Leah's Desk, This Week from Leah** (`/desk/weeks`): the whole year, a form for each week, and **Swap two weeks**, which
   trades the words and leaves each week its date, month and gathering. A week changed here is marked as hers.
+- **See this week as she will** (`/desk/weeks/[week]`), on each week there: that week exactly as a woman will find it, for
+  Leah and her team only. It is the same card Welcome draws (`src/components/ThisWeek.tsx`), then the question as it will
+  stand at the Table and the line as it will close Friday's email. A member who tries the address is sent to Welcome.
 - **Load the year's file**, on the same page, takes the sheet saved as CSV and follows the same rules as the deploy (below),
-  so Leah can bring in a corrected file herself.
+  so Leah can bring in a corrected file herself. A sheet Excel saved the older way (Windows 1252 or UTF-16) is read as what
+  it is, so curly apostrophes arrive whole.
 - **Tone:** nothing here is a task. No due dates, no boxes to tick, nothing counted.
 
 **Loading the year.** Leah's notes are her own words and this repository is public, so they are never committed. Set
@@ -229,8 +234,12 @@ line to carry. It is one row for each week in `weekly_questions`, the table that
 (`.env.example` has the one line command; the whole year is about 16 KB that way), or in pieces as `WEEKLY_NOTES_1`,
 `WEEKLY_NOTES_2` and so on, each holding the sheet's first row and some of its weeks. The next production deploy brings it
 in (`src/lib/setup/weekly-import.ts`), once for each version of the file, and logs counts and dates only. Loading never
-undoes Leah's work: a week she changed in her Desk is left exactly as it is, and a question already posted for a week (the
-three launch questions) stays and gains its note. The session column is only checked against the calendar; the deploy log
+undoes Leah's work: a week she changed in her Desk is left exactly as it is, and a question she posted herself for a week
+before the notes arrived stays and gains its note. (The three launch questions came with the program and are the same in
+her file, so each of those weeks keeps one row and one question.) A version is told by its weeks, not its bytes, so the
+same sheet is the same file however it was saved or cut into pieces. What the deploy last loaded is remembered apart from
+what Leah last loaded at her Desk: the settings in Vercel stay the same from one deploy to the next, and they never put an
+older file back over a newer one of hers. The session column is only checked against the calendar; the deploy log
 says how many session weeks match. The status page shows how many weeks have a note, never a word of one. The preview and
 the sample women carry three stand in weeks that say plainly that they are samples; Remove sample women takes them out.
 

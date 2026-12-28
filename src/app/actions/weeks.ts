@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { describeWeeklyImport, importWeeklyNotes } from "@/lib/setup/weekly-import";
 import { formatIsoDay, now, weekOf } from "@/lib/time";
-import { isMonday, parseWeeklyFile } from "@/lib/weekly";
+import { isMonday, parseWeeklyFile, readSheetBytes } from "@/lib/weekly";
 import type { DeskState } from "./desk";
 
 // This Week from Leah, from Leah's Desk: change any week, or swap two. A week changed here is
@@ -16,24 +16,25 @@ const monday = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(isMonday);
-const words = (max: number) => z.string().trim().max(max);
+// The form's own names for its fields, with how long each may be (the same limits the form sets).
+const FIELDS = [
+  ["title", "Title", 120],
+  ["note", "Your note", 2400],
+  ["one_thing", "One thing", 400],
+  ["question", "Question for the Table", 300],
+  ["line", "Your line", 240],
+  ["session", "Another gathering this week", 200],
+] as const;
+type Field = (typeof FIELDS)[number][0];
 
 export async function saveWeek(_prev: DeskState, form: FormData): Promise<DeskState> {
   const me = await requireAdmin();
   const week = monday.safeParse(form.get("week_of"));
   if (!week.success) return { error: "Something went wrong with the week. Reload the page and try again." };
-  const parsed = z
-    .object({ title: words(120), note: words(2400), one_thing: words(400), question: words(300), line: words(240), session: words(200) })
-    .safeParse({
-      title: form.get("title") ?? "",
-      note: form.get("note") ?? "",
-      one_thing: form.get("one_thing") ?? "",
-      question: form.get("question") ?? "",
-      line: form.get("line") ?? "",
-      session: form.get("session") ?? "",
-    });
-  if (!parsed.success) return { error: "One of these is longer than it can be. Shorten it a little and save again." };
-  const w = parsed.data;
+  // A browser sends a line break as two characters and counts it as one, so they are counted as one here too.
+  const w = Object.fromEntries(FIELDS.map(([name]) => [name, String(form.get(name) ?? "").replace(/\r\n?/g, "\n").trim()])) as Record<Field, string>;
+  const long = FIELDS.find(([name, , max]) => w[name].length > max);
+  if (long) return { error: `${long[1]} is longer than it can be (${w[long[0]].length} characters, and ${long[2]} fit). Shorten it a little and save again.` };
   if (!w.question) return { error: "Write the question for the Table first." };
   if (!w.title || !w.note) return { error: "A week needs a title and a note." };
   await sql`
@@ -80,14 +81,14 @@ export async function swapWeeks(_prev: DeskState, form: FormData): Promise<DeskS
 
 /**
  * Load the year's file from Leah's Desk: the same sheet the deploy reads, one row for each Monday.
- * It follows the same rules, so a week Leah changed by hand and a question already posted both stay.
+ * It follows the same rules, so a week Leah changed by hand and a question she posted herself both stay.
  */
 export async function loadWeeklyFile(_prev: DeskState, form: FormData): Promise<DeskState> {
   await requireAdmin();
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose the file first." };
   if (file.size > 2_000_000) return { error: "That file is larger than a year of notes should be. Save the sheet as CSV and try again." };
-  const text = new TextDecoder("utf-8").decode(await file.arrayBuffer());
+  const text = readSheetBytes(new Uint8Array(await file.arrayBuffer()));
   const { weeks, problems } = parseWeeklyFile(text);
   if (!weeks.length) {
     return {
@@ -96,7 +97,7 @@ export async function loadWeeklyFile(_prev: DeskState, form: FormData): Promise<
         : "Nothing could be read from that file. It needs the sheet's first row (week_of, title, note_from_leah, table_question and the rest), saved as CSV.",
     };
   }
-  const result = await importWeeklyNotes(sql, text);
+  const result = await importWeeklyNotes(sql, text, { from: "desk" });
   if (!result) return { ok: true, message: "This file is already loaded. Nothing changed." };
   revalidatePath("/", "layout");
   // Counts and dates only, the same line the deploy writes.

@@ -29,13 +29,13 @@ export async function joinLinkFor(m: Pick<MonthRow, "join_link">): Promise<strin
   return fallback || null;
 }
 
-/** The question for the week containing `mondayIso`, or the most recent one before it, or the first one. */
+/**
+ * The question for the week that starts on `mondayIso`, or the most recent one before it. Never one
+ * from a week still to come: before the first week arrives there is no question yet.
+ */
 export async function questionForWeek(mondayIso: string): Promise<string | null> {
   const rows = await sql<{ body: string }[]>`
-    (select body, 0 as k, week_of from weekly_questions where week_of <= ${mondayIso} order by week_of desc limit 1)
-    union all
-    (select body, 1 as k, week_of from weekly_questions where week_of > ${mondayIso} order by week_of asc limit 1)
-    order by k limit 1`;
+    select body from weekly_questions where week_of <= ${mondayIso} and coalesce(trim(body), '') <> '' order by week_of desc limit 1`;
   return rows[0]?.body ?? null;
 }
 
