@@ -664,6 +664,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
           </Disclosure>
           <div className="card stack-sm">
             <p className="label">Everyone</p>
+            {rows.length === 0 && <p className="empty">Nobody has been added yet.</p>}
             {rows.map((r) => (
               <details key={r.id} className="disclosure" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
                 <summary className="row-between" style={{ minHeight: 44 }}>

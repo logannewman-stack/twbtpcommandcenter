@@ -423,7 +423,7 @@ export default async function WelcomePage() {
   );
 }
 
-/** "Today", "Tomorrow", "In 9 days", or "Happening now". */
+/** "In 9 days", "Tomorrow", "Today", "Starting soon" once the join button is up, or "Happening now". */
 function Countdown({ at, minutes, today, tz }: { at: Date; minutes: number; today: Date; tz: string }) {
   const startMs = at.getTime();
   const t = today.getTime();
@@ -431,7 +431,7 @@ function Countdown({ at, minutes, today, tz }: { at: Date; minutes: number; toda
     return (
       <span className="countdown">
         <span className="live" aria-hidden="true" />
-        Happening now
+        {t < startMs ? "Starting soon" : "Happening now"}
       </span>
     );
   }

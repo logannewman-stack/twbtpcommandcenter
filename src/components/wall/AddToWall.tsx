@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { addWallItem, type WallState } from "@/app/actions/wall";
 import { Icon } from "@/components/Icons";
 import { toast } from "@/components/Toaster";
@@ -11,12 +12,17 @@ export function AddToWall({ capacities, initialKind }: { capacities: Cap[]; init
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(initialKind);
   const [state, action, pending] = useActionState<WallState, FormData>(addWallItem, {});
+  const router = useRouter();
+  const handled = useRef(state);
   useEffect(() => {
-    if (state.ok) {
-      setOpen(false);
-      toast("Added to the Wall. Look at you.");
-    }
-  }, [state]);
+    if (handled.current === state) return;
+    handled.current = state;
+    if (!state.ok) return;
+    setOpen(false);
+    toast("Added to the Wall. Look at you.");
+    // Added from another tab: take her to the one it went to, so she sees it there.
+    if (state.kind && state.kind !== initialKind) router.push(state.kind === "vision" ? "/wall" : `/wall?tab=${state.kind}`, { scroll: false });
+  }, [state, initialKind, router]);
   useEffect(() => setKind(initialKind), [initialKind]);
   if (!open) {
     return (

@@ -72,8 +72,14 @@ export default async function BookClubPage() {
         <section className="card stack-sm reading-card" aria-label="Reading along">
           <CountMeIn on={mine?.opted_in ?? false} readOnly={!writable} />
           <p className="reading-count">
-            <span className="big">{reading}</span>
-            <span>{reading === 1 ? "woman is reading along this month" : "women are reading along this month"}</span>
+            {reading > 0 ? (
+              <>
+                <span className="big">{reading}</span>
+                <span>{reading === 1 ? "woman is reading along this month" : "women are reading along this month"}</span>
+              </>
+            ) : (
+              <span>Be the first to read along this month.</span>
+            )}
           </p>
           {mine?.opted_in ? (
             <>

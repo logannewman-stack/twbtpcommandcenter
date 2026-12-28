@@ -3124,6 +3124,18 @@ details.card.disclosure[open] > summary::after {
 .first-steps__meter .progress {
   width: 120px;
 }
+@media (max-width: 599px) {
+  /* On a phone the bar takes its own line, with the two links side by side under it. */
+  .first-steps__head > *,
+  .first-steps__meter .progress {
+    width: 100%;
+  }
+  .first-steps__meter {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+}
 button.step {
   font: inherit;
   text-align: left;
@@ -3465,6 +3477,10 @@ button.step:hover .step-go {
 }
 .auth--center .auth-card .stack-sm {
   align-items: center;
+}
+/* Boxes to type in take the whole card, so her email is never cut short. */
+.auth--center .auth-card .stack-sm > .field {
+  align-self: stretch;
 }
 .eyebrow-dark {
   font: 600 10.5px/1.4 var(--sans);
@@ -4361,6 +4377,35 @@ button.step:hover .step-go {
   flex-direction: column;
   gap: 10px;
 }
+/* Meet the Twenty: the charts still waiting for answers, together in one card. */
+.meet-waiting {
+  display: grid;
+  gap: 18px 40px;
+}
+.meet-waiting ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.meet-waiting li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--navy);
+}
+.meet-waiting li:last-child {
+  border-bottom: 0;
+}
+@media (min-width: 960px) {
+  .meet-waiting {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: start;
+  }
+}
 .stat-label {
   font-size: 14px;
   line-height: 1.4;
@@ -4373,6 +4418,10 @@ button.step:hover .step-go {
   height: 100%;
   text-decoration: none;
   color: var(--body);
+}
+/* Only a name so far: it sits level with her initials. */
+.woman-card:has(.woman-name:only-child) {
+  align-items: center;
 }
 .woman-card .avatar {
   width: 56px;
@@ -4960,6 +5009,10 @@ details.card.disclosure > summary strong {
   flex: 1 1 auto;
   color: var(--navy);
 }
+.yr-step-when {
+  flex: none;
+  white-space: nowrap;
+}
 .yr-steps li:not(.is-done) .yr-step-text {
   color: var(--muted);
 }
@@ -5243,7 +5296,11 @@ details.card.disclosure > summary strong {
   line-height: 1;
   color: var(--navy);
 }
+.yr-numbers dd {
+  text-wrap: balance;
+}
 .yr-numbers dd small {
+  line-height: 1.35;
   font-family: var(--sans);
   font-size: 12.5px;
   color: var(--muted);
@@ -6405,12 +6462,12 @@ details.card.disclosure > summary strong {
 .tour-dots {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   max-width: 45%;
 }
 .tour-dots i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: var(--line);
 }

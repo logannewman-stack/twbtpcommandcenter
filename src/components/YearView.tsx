@@ -55,6 +55,8 @@ export function YearView({ year, months, current, today, tz, photos }: Props) {
   const chosenSoFar = year.months.filter((m) => m.month <= current && m.oneThing).length;
   const bookSoFar = year.months.filter((m) => m.month <= current && m.book?.optedIn).length;
   const ahead = year.months.filter((m) => m.month > current);
+  // Leah always sees the numbers. A woman sees hers once there is one to see.
+  const showNumbers = !self || chosenSoFar + bookSoFar + s.posts + s.replies + s.wall > 0;
 
   return (
     <div className="stack">
@@ -73,7 +75,7 @@ export function YearView({ year, months, current, today, tz, photos }: Props) {
                   {step.label}
                   <span className="sr-only">{step.done ? ", done" : ", not yet"}</span>
                 </span>
-                <span className="meta small">{step.when ?? (step.done ? "" : "Not yet")}</span>
+                <span className="meta small yr-step-when">{step.when ?? (step.done ? "" : "Not yet")}</span>
               </li>
             ))}
           </ul>
@@ -97,39 +99,43 @@ export function YearView({ year, months, current, today, tz, photos }: Props) {
               <dd>{s.last_seen_at ? timeAgo(s.last_seen_at, today, tz) : "Not yet"}</dd>
             </div>
           </dl>
-          <p className="label" style={{ margin: "24px 0 12px" }}>
-            {Her} year in numbers
-          </p>
-          <dl className="yr-numbers">
-            <div>
-              <dt>{self ? "Months with your one thing" : "Months with a one thing"}</dt>
-              <dd>
-                {chosenSoFar}
-                <small> of {current}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>Book Club months</dt>
-              <dd>
-                {bookSoFar}
-                <small> of {current}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>At the Table</dt>
-              <dd>
-                {s.posts + s.replies}
-                <small> {s.posts + s.replies === 1 ? "post or reply" : "posts and replies"}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>On the Wall</dt>
-              <dd>
-                {s.wall}
-                <small> shared</small>
-              </dd>
-            </div>
-          </dl>
+          {showNumbers && (
+            <>
+            <p className="label" style={{ margin: "24px 0 12px" }}>
+              {Her} year in numbers
+            </p>
+            <dl className="yr-numbers">
+              <div>
+                <dt>{self ? "Months with your one thing" : "Months with a one thing"}</dt>
+                <dd>
+                  {chosenSoFar}
+                  <small> of {current}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Book Club months</dt>
+                <dd>
+                  {bookSoFar}
+                  <small> of {current}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>At the Table</dt>
+                <dd>
+                  {s.posts + s.replies}
+                  <small> {s.posts + s.replies === 1 ? "post or reply" : "posts and replies"}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>On the Wall</dt>
+                <dd>
+                  {s.wall}
+                  <small> shared</small>
+                </dd>
+              </div>
+            </dl>
+            </>
+          )}
         </section>
 
         <section className="card yr-compass" aria-labelledby="yr-compass">
@@ -287,9 +293,11 @@ export function YearView({ year, months, current, today, tz, photos }: Props) {
           ) : (
             <p className="empty">{self ? "Nothing yet. The Table is there whenever you want it." : "Nothing at the Table yet."}</p>
           )}
-          <p className="meta small" style={{ margin: "12px 0 0" }}>
-            {s.posts === 1 ? "1 post" : `${s.posts} posts`} and {s.replies === 1 ? "1 reply" : `${s.replies} replies`} this year.
-          </p>
+          {s.posts + s.replies > 0 && (
+            <p className="meta small" style={{ margin: "12px 0 0" }}>
+              {s.posts === 1 ? "1 post" : `${s.posts} posts`} and {s.replies === 1 ? "1 reply" : `${s.replies} replies`} this year.
+            </p>
+          )}
         </section>
 
         <section className="card" aria-labelledby="yr-wall">

@@ -156,10 +156,9 @@ export function Tour({ stops, offer, words }: { stops: TourStop[]; offer: TourOf
             </ul>
           )}
           <div className="tour-foot">
+            {/* One dot for each stop that is counted above, so the greeting (stop 0) has none. */}
             <div className="tour-dots" aria-hidden="true">
-              {stops.map((s, i) => (
-                <i key={s.key} data-on={i === at} />
-              ))}
+              {at > 0 && stops.slice(1).map((s, i) => <i key={s.key} data-on={i + 1 === at} />)}
             </div>
             <div className="tour-buttons">
               {at > 0 && (

@@ -41,7 +41,7 @@ test("a sign in link works once", async ({ page, browser }) => {
 
 test("every room opens at 390px and follows the copy rules", async ({ page }) => {
   await signIn(page, JENNA);
-  const rooms = ["/", "/library", "/blueprint", "/year", "/table", "/table/ask", "/table/heart", "/wall", "/wall?kind=gratitude", "/book-club", "/meet", "/me"];
+  const rooms = ["/", "/library", "/blueprint", "/year", "/table", "/table/ask", "/table/heart", "/wall", "/wall?tab=gratitude", "/wall?tab=progress", "/book-club", "/meet", "/me"];
   for (const room of rooms) {
     const res = await page.goto(`/lounge${room === "/" ? "" : room}`);
     expect(res?.status(), room).toBe(200);
@@ -56,7 +56,7 @@ test("every room opens at 390px and follows the copy rules", async ({ page }) =>
 test("on a tablet and a laptop no page is wider than the window, and each has one heading", async ({ browser }) => {
   const [post] = await db<{ id: string }[]>`select id from posts where room = 'ask' and not hidden and not anonymous limit 1`;
   const rounds: [string, string[]][] = [
-    [JENNA, ["", "/library", "/blueprint", "/year", "/table", `/table/post/${post.id}`, "/wall", "/book-club", "/meet", "/me", "/weeks"]],
+    [JENNA, ["", "/library", "/blueprint", "/year", "/table", `/table/post/${post.id}`, "/wall", "/wall?tab=gratitude", "/wall?tab=progress", "/book-club", "/meet", "/me", "/weeks"]],
     [LEAH, ["/desk", "/desk/women", "/desk/weeks", "/desk/people", "/desk/courses", "/rooms", "/private"]],
   ];
   await Promise.all(
@@ -123,6 +123,50 @@ test("the Book Club calendar fills in only after Count me in", async ({ page, re
   await expect
     .poll(async () => (await (await request.get(`/lounge/book-club.ics?token=${m.calendar_token}`)).text()).includes("BEGIN:VEVENT"))
     .toBe(true);
+});
+
+test("just before a session she is told it is starting, and a link Leah adds late appears by itself", async ({ page }) => {
+  const [was] = await db<{ month: number; session_at: Date; join_link: string | null }[]>`
+    select month, session_at, join_link from months where session_at > now() order by session_at limit 1`;
+  const [fallback] = await db<{ value: unknown }[]>`select value from settings where key = 'default_join_link'`;
+  try {
+    await db`update months set session_at = now() + interval '10 minutes', join_link = null where month = ${was.month}`;
+    await db`update settings set value = ${db.json("")} where key = 'default_join_link'`;
+    await page.clock.install();
+    await signIn(page, JENNA);
+    const next = page.locator(".countdown").first();
+    await expect(next).toHaveText("Starting soon");
+    await expect(page.getByText("Your join button appears right here the moment Leah adds the link.").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Join the session" })).toHaveCount(0);
+
+    await db`update months set join_link = 'https://example.com/room' where month = ${was.month}`;
+    await page.clock.fastForward(31_000);
+    await expect(page.getByRole("link", { name: "Join the session" }).first()).toHaveAttribute("href", "https://example.com/room");
+
+    await db`update months set session_at = now() - interval '5 minutes' where month = ${was.month}`;
+    await page.reload();
+    await expect(next).toHaveText("Happening now");
+  } finally {
+    await db`update months set session_at = ${was.session_at}, join_link = ${was.join_link} where month = ${was.month}`;
+    if (fallback) await db`update settings set value = ${db.json(fallback.value as never)} where key = 'default_join_link'`;
+  }
+});
+
+test("what she adds to the Wall is on her screen, whichever tab she added it from", async ({ page }) => {
+  await signIn(page, JENNA);
+  const line = `A slow breakfast, ${Date.now()}`;
+  await page.goto("/lounge/wall");
+  await page.getByRole("button", { name: "Add to the Celebration Wall" }).click();
+  await page.getByText("A gratitude", { exact: true }).click();
+  await page.getByLabel("One thing you're grateful for").fill(line);
+  await page.getByRole("button", { name: "Add it" }).click();
+  await page.waitForURL(/\/lounge\/wall\?tab=gratitude$/);
+  await expect(page.getByText(line)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Gratitude" })).toHaveAttribute("aria-current", "page");
+  // Opening the form again starts on the tab she is looking at.
+  await page.getByRole("button", { name: "Add to the Celebration Wall" }).click();
+  await expect(page.getByLabel("One thing you're grateful for")).toBeVisible();
+  await db`delete from wall_items where body = ${line}`;
 });
 
 test("Leah's Desk is Leah's alone", async ({ page }) => {

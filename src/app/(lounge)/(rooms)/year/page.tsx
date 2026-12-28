@@ -25,11 +25,14 @@ export default async function MyYearPage() {
 
   const s = year.summary;
   const chosen = Object.keys(s.oneThings).filter((k) => Number(k) <= month).length;
+  const book = s.bookMonths.filter((m) => m <= month).length;
+  const settled = settledIn(s.steps);
+  // Only what is there: her first week should not open with a row of zeros.
   const pieces = [
-    `${chosen} of ${month} ${month === 1 ? "month" : "months"} with a one thing`,
-    `${s.bookMonths.filter((m) => m <= month).length} with Book Club`,
-    `${settledIn(s.steps)} of 3 first steps`,
-  ];
+    chosen > 0 && `${chosen} of ${month} ${month === 1 ? "month" : "months"} with a one thing`,
+    book > 0 && `${book} with Book Club`,
+    settled > 0 && `${settled} of 3 first steps`,
+  ].filter(Boolean);
 
   return (
     <div className="stack">
@@ -42,7 +45,7 @@ export default async function MyYearPage() {
           What you&apos;ve chosen, read and shared, month by month. There&apos;s no score to keep here, only a record of you showing up for
           yourself.
         </p>
-        <p className="yr-sum">{pieces.join(" · ")}</p>
+        {pieces.length > 0 && <p className="yr-sum">{pieces.join(" · ")}</p>}
       </header>
 
       <YearView year={year} months={months} current={month} today={today} tz={tz} photos={photos} />

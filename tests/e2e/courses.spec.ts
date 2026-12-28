@@ -58,6 +58,9 @@ test("Leah invites a course client, who chooses a password and signs in with it"
   await rosaPage.goto(link);
   await expect(rosaPage.getByRole("heading", { name: "Welcome, Rosa." })).toBeVisible();
   await expect(rosaPage.getByLabel("Your username")).toHaveValue(EMAIL);
+  // On a phone her email is shown whole, not cut off by its box.
+  await rosaPage.setViewportSize({ width: 390, height: 844 });
+  expect(await rosaPage.getByLabel("Your username").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   expect(copyProblems(await rosaPage.locator("body").innerText())).toEqual([]);
   await rosaPage.getByLabel("Choose a password").fill("password123");
   await rosaPage.getByLabel("Type it once more").fill("password123");

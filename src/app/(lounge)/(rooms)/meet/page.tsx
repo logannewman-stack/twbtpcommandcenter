@@ -10,13 +10,10 @@ import { Avatar } from "@/components/Avatar";
 
 export const metadata: Metadata = { title: "Meet the Twenty" };
 
-function Waiting({ answered }: { answered: number }) {
+/** How many more answers a chart needs before it opens, in words. */
+function moreToGo(answered: number) {
   const left = MIN_ANSWERS - answered;
-  return (
-    <p className="empty" style={{ fontSize: 17 }}>
-      This one appears once three of us have answered. {left === 1 ? "One more to go." : `${left === 2 ? "Two" : "Three"} more to go.`}
-    </p>
-  );
+  return left === 1 ? "One more to go" : `${left === 2 ? "Two" : "Three"} more to go`;
 }
 
 export default async function MeetPage() {
@@ -26,6 +23,26 @@ export default async function MeetPage() {
   const c = buildMeetCharts(profiles, profiles.length, { month: today.month, day: today.day });
   const photos = await signedUrls(profiles.map((p) => p.photo_path).filter(Boolean) as string[]);
   const photoFor = new Map(profiles.filter((p) => p.photo_path).map((p, i) => [p.member_id, photos[i]]));
+  // A number only shows once there is one, so a new group never reads as a row of zeros.
+  const numbers = (
+    [
+      [c.top.women, "woman practice owner", "women practice owners"],
+      [c.top.states, "state", "states"],
+      [c.top.kids, "kid between us", "kids between us"],
+      [c.top.years, "year in dentistry, together", "years in dentistry, together"],
+    ] as const
+  ).filter(([n]) => n > 0);
+  // The charts still waiting for answers share one card instead of each taking its own.
+  const waiting = [
+    { id: "bdays", label: "Birthdays by month", ...c.birthdays },
+    { id: "candy", label: "Favorite candy", ...c.candy },
+    { id: "where", label: "Where we live", ...c.states },
+    { id: "enn", label: "Enneagram", ...c.enneagram },
+    { id: "kids", label: "Kids", ...c.kids },
+    { id: "why", label: "Why we chose dentistry", ...c.why },
+    { id: "colors", label: "Favorite colors", ...c.colors },
+    { id: "hardest", label: "The hardest part, in our words", ...c.hardest },
+  ].filter((x) => !x.show);
   const maxB = Math.max(1, ...c.birthdays.byMonth);
   const maxCandy = Math.max(1, ...c.candy.bars.map((b) => b.count));
   const maxEnn = Math.max(1, ...c.enneagram.bars.map((b) => b.count));
@@ -52,26 +69,21 @@ export default async function MeetPage() {
       </header>
 
       <section aria-label="Us, in numbers" className="grid grid-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-        {[
-          [c.top.women, "women practice owners"],
-          [c.top.states, "states"],
-          [c.top.kids, "kids between us"],
-          [c.top.years, "years in dentistry, together"],
-        ].map(([n, label]) => (
-          <div key={label} className="card stat-tile">
+        {numbers.map(([n, one, many]) => (
+          <div key={many} className="card stat-tile">
             <div className="big-number">{n}</div>
-            <div className="stat-label">{label}</div>
+            <div className="stat-label">{n === 1 ? one : many}</div>
           </div>
         ))}
       </section>
 
-      <div className="grid grid-2">
-        <section className="card" aria-labelledby="bdays">
-          <p className="label" id="bdays">
-            Birthdays by month
-          </p>
-          {c.birthdays.show ? (
-            <>
+      {waiting.length < 8 && (
+        <div className="grid grid-2">
+          {c.birthdays.show && (
+            <section className="card" aria-labelledby="bdays">
+              <p className="label" id="bdays">
+                Birthdays by month
+              </p>
               {c.birthdays.nextUp && (
                 <p className="small">
                   Next up: {c.birthdays.nextUp.name} on {MONTH_NAMES[c.birthdays.nextUp.month - 1]} {c.birthdays.nextUp.day}
@@ -86,18 +98,14 @@ export default async function MeetPage() {
                   </div>
                 ))}
               </div>
-            </>
-          ) : (
-            <Waiting answered={c.birthdays.answered} />
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="candy">
-          <p className="label" id="candy">
-            Favorite candy
-          </p>
-          {c.candy.show ? (
-            <>
+          {c.candy.show && (
+            <section className="card" aria-labelledby="candy">
+              <p className="label" id="candy">
+                Favorite candy
+              </p>
               <p className="small">Tap a candy to see who picked it.</p>
               <div className="bars">
                 {c.candy.bars.map((b) => (
@@ -118,18 +126,14 @@ export default async function MeetPage() {
               <p className="meta small" style={{ marginTop: 10 }}>
                 {c.candy.bars[0].label} is winning, for now.
               </p>
-            </>
-          ) : (
-            <Waiting answered={c.candy.answered} />
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="where">
-          <p className="label" id="where">
-            Where we live
-          </p>
-          {c.states.show ? (
-            <>
+          {c.states.show && (
+            <section className="card" aria-labelledby="where">
+              <p className="label" id="where">
+                Where we live
+              </p>
               <p className="small">Darker states have more of us.</p>
               <div className="tile-map" role="img" aria-label={Object.entries(c.states.counts).map(([s, n]) => `${STATE_NAMES[s]} ${n}`).join(", ")}>
                 {Array.from({ length: 8 * 12 }, (_, idx) => {
@@ -146,18 +150,14 @@ export default async function MeetPage() {
                 })}
               </div>
               {c.states.most.length > 0 && <p className="meta small" style={{ marginTop: 10 }}>Most of us: {c.states.most.join(", ")}</p>}
-            </>
-          ) : (
-            <Waiting answered={c.states.answered} />
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="enn">
-          <p className="label" id="enn">
-            Enneagram
-          </p>
-          {c.enneagram.show ? (
-            <>
+          {c.enneagram.show && (
+            <section className="card" aria-labelledby="enn">
+              <p className="label" id="enn">
+                Enneagram
+              </p>
               <p className="small">For the ones who know their number.</p>
               <div className="bars">
                 {c.enneagram.bars.map((b) => (
@@ -170,18 +170,14 @@ export default async function MeetPage() {
                   </div>
                 ))}
               </div>
-            </>
-          ) : (
-            <Waiting answered={c.enneagram.answered} />
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="kids">
-          <p className="label" id="kids">
-            Kids
-          </p>
-          {c.kids.show ? (
-            <>
+          {c.kids.show && (
+            <section className="card" aria-labelledby="kids">
+              <p className="label" id="kids">
+                Kids
+              </p>
               <p className="small">{c.top.kids} kids between us. Each dot is one woman.</p>
               <div className="stack-sm">
                 {c.kids.buckets.map((b) => (
@@ -196,69 +192,78 @@ export default async function MeetPage() {
                   </div>
                 ))}
               </div>
-            </>
-          ) : (
-            <Waiting answered={c.kids.answered} />
+            </section>
           )}
-        </section>
 
-        <section className="card" aria-labelledby="why">
-          <p className="label" id="why">
-            Why we chose dentistry
-          </p>
-          {c.why.show ? (
-            <div className="chips">
-              {c.why.chips.map((x) => (
-                <span key={x.label} className="chip" style={{ fontSize: 14 + (x.count / maxWhy) * 8 }}>
-                  {x.label} · {x.count}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <Waiting answered={c.why.answered} />
-          )}
-        </section>
-
-        <section className="card" aria-labelledby="colors">
-          <p className="label" id="colors">
-            Favorite colors
-          </p>
-          {c.colors.show ? (
-            <ul className="row" style={{ listStyle: "none", padding: 0, margin: 0, gap: 14 }}>
-              {c.colors.swatches.map((s) => (
-                <li key={s.label} className="row" style={{ gap: 8 }}>
-                  <span className="swatch" style={{ background: s.hex }} aria-hidden="true" />
-                  <span>
-                    {s.label} · {s.count}
+          {c.why.show && (
+            <section className="card" aria-labelledby="why">
+              <p className="label" id="why">
+                Why we chose dentistry
+              </p>
+              <div className="chips">
+                {c.why.chips.map((x) => (
+                  <span key={x.label} className="chip" style={{ fontSize: 14 + (x.count / maxWhy) * 8 }}>
+                    {x.label} · {x.count}
                   </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Waiting answered={c.colors.answered} />
+                ))}
+              </div>
+            </section>
           )}
-        </section>
 
-        <section className="card card--blush" aria-labelledby="hardest">
-          <p className="label" id="hardest">
-            The hardest part, in our words
-          </p>
-          {c.hardest.show ? (
-            <div className="stack-sm">
-              <p className="small">Shared without names.</p>
-              {c.hardest.quotes.map((q, i) => (
-                <blockquote key={i} className="quote" style={{ margin: 0 }}>
-                  &ldquo;{q}&rdquo;
-                </blockquote>
-              ))}
-            </div>
-          ) : (
-            <p className="empty" style={{ fontSize: 17 }}>
-              These appear once a few of us have shared, so no one answer stands alone.
-            </p>
+          {c.colors.show && (
+            <section className="card" aria-labelledby="colors">
+              <p className="label" id="colors">
+                Favorite colors
+              </p>
+              <ul className="row" style={{ listStyle: "none", padding: 0, margin: 0, gap: 14 }}>
+                {c.colors.swatches.map((s) => (
+                  <li key={s.label} className="row" style={{ gap: 8 }}>
+                    <span className="swatch" style={{ background: s.hex }} aria-hidden="true" />
+                    <span>
+                      {s.label} · {s.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
+
+          {c.hardest.show && (
+            <section className="card card--blush" aria-labelledby="hardest">
+              <p className="label" id="hardest">
+                The hardest part, in our words
+              </p>
+              <div className="stack-sm">
+                <p className="small">Shared without names.</p>
+                {c.hardest.quotes.map((q, i) => (
+                  <blockquote key={i} className="quote" style={{ margin: 0 }}>
+                    &ldquo;{q}&rdquo;
+                  </blockquote>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="card meet-waiting" aria-labelledby="waiting">
+          <div>
+            <h2 className="card-title" id="waiting">
+              {waiting.length === 8 ? "The fun is on its way." : "Still on the way"}
+            </h2>
+            <p style={{ margin: 0 }}>Each of these opens once three of us have answered, so no one answer stands alone.</p>
+          </div>
+          <ul>
+            {waiting.map((x) => (
+              <li key={x.id}>
+                <span>{x.label}</span>
+                {"answered" in x && x.answered > 0 && <span className="meta small">{moreToGo(x.answered)}</span>}
+              </li>
+            ))}
+          </ul>
         </section>
-      </div>
+      )}
 
       <section aria-labelledby="women" className="stack-sm">
         <h2 className="section-title" id="women" style={{ marginBottom: 14 }}>
