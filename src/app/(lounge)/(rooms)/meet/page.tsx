@@ -36,7 +36,7 @@ export default async function MeetPage() {
     if (!n) return undefined;
     const t = n / maxState;
     if (t > 0.66) return { background: "#14233C", color: "#FBF8F2" };
-    if (t > 0.33) return { background: "#A8875A", color: "#FBF8F2" };
+    if (t > 0.33) return { background: "#A8875A", color: "#14233C" };
     return { background: "#D9BD86", color: "#14233C" };
   };
 

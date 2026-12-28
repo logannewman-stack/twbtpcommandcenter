@@ -314,11 +314,11 @@ export default async function WelcomePage() {
       )}
 
       <div className="grid grid-3">
-        <Link className="card card--link flex-col tile" href="/table" aria-labelledby="tile-table">
+        <Link className="card card--link flex-col tile" href="/table">
           <span className="tile-icon" aria-hidden="true">
             <Icon name="table" />
           </span>
-          <p className="label" id="tile-table">
+          <p className="label">
             New at the Table
           </p>
           {latestPost ? (
@@ -336,11 +336,11 @@ export default async function WelcomePage() {
             Go to the Table <Icon name="arrow" />
           </span>
         </Link>
-        <Link className="card card--link flex-col tile" href="/wall" aria-labelledby="tile-wall">
+        <Link className="card card--link flex-col tile" href="/wall">
           <span className="tile-icon" aria-hidden="true">
             <Icon name="wall" />
           </span>
-          <p className="label" id="tile-wall">
+          <p className="label">
             On the Celebration Wall
           </p>
           {wallPhotos.length > 0 && (
@@ -366,11 +366,11 @@ export default async function WelcomePage() {
           </span>
         </Link>
         {birthdays.length > 0 ? (
-          <Link className="card card--link flex-col tile" href="/meet" aria-labelledby="tile-bday">
+          <Link className="card card--link flex-col tile" href="/meet">
             <span className="tile-icon" aria-hidden="true">
               <Icon name="spark" />
             </span>
-            <p className="label" id="tile-bday">
+            <p className="label">
               Birthdays this month
             </p>
             <ul className="bday-list">
@@ -386,11 +386,11 @@ export default async function WelcomePage() {
             </span>
           </Link>
         ) : (
-          <section className="card flex-col tile" aria-labelledby="tile-bday">
+          <section className="card flex-col tile">
             <span className="tile-icon" aria-hidden="true">
               <Icon name="spark" />
             </span>
-            <p className="label" id="tile-bday">
+            <p className="label">
               Birthdays this month
             </p>
             <p className="empty">No {MONTH_NAMES[nowParts.month - 1]} birthdays that we know of.</p>

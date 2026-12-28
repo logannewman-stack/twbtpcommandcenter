@@ -16,12 +16,15 @@ export type WeekRow = {
   season: string | null;
   book: string | null;
   blueprint_pages: string | null;
+  /** Set when Leah changes the week by hand; loading her file leaves the whole week alone. */
   edited_at: Date | null;
+  /** Set when she posts only its question; loading her file leaves the question alone. */
+  question_edited_at: Date | null;
 };
 
 // A fresh piece of SQL each time: the columns of a week, with its Monday as text.
 const columns = () => sql`
-  to_char(week_of, 'YYYY-MM-DD') as week_of, body, title, note, one_thing, line, session, month, theme, season, book, blueprint_pages, edited_at`;
+  to_char(week_of, 'YYYY-MM-DD') as week_of, body, title, note, one_thing, line, session, month, theme, season, book, blueprint_pages, edited_at, question_edited_at`;
 
 /** A week with something to show on the card. */
 export function hasNote(w: WeekRow | null | undefined): w is WeekRow {

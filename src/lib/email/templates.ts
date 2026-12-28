@@ -8,7 +8,7 @@ const IVORY = "#FBF8F2";
 const CREAM = "#F5EFE4";
 const LINE = "#E6DAC4";
 const BODY = "#3B4658";
-const GOLD_DARK = "#8A6A3D";
+const GOLD_DARK = "#7A5C31";
 const SERIF = "'Cormorant Garamond', Georgia, 'Times New Roman', serif";
 const SANS = "'DM Sans', Helvetica, Arial, sans-serif";
 

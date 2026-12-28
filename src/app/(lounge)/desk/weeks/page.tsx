@@ -26,6 +26,7 @@ const blank = (week_of: string): WeekRow => ({
   book: null,
   blueprint_pages: null,
   edited_at: null,
+  question_edited_at: null,
 });
 
 /** The whole year of weekly notes, for Leah and her team: change any week, or swap two. */
@@ -146,7 +147,7 @@ export default async function DeskWeeksPage({ searchParams }: { searchParams: Pr
                   Week of {formatIsoDay(w.week_of)}
                   {isCurrent && <span className="tag tag--gold">This week</span>}
                   {session && <span className="tag">Session {formatDayLong(session.session_at, tz)}</span>}
-                  {w.edited_at && <span className="tag">Changed by hand</span>}
+                  {w.edited_at ? <span className="tag">Changed by hand</span> : w.question_edited_at && <span className="tag">Your own question</span>}
                 </span>
                 <span className="card-title" style={{ fontSize: 24, display: "block" }}>
                   {w.title || "Nothing written yet"}
@@ -160,8 +161,12 @@ export default async function DeskWeeksPage({ searchParams }: { searchParams: Pr
                     See this week as she will
                   </Link>
                 )}
-                {/* Keyed on the week's words, so after a swap each form starts again from what is saved. */}
-                <DeskForm key={[w.title, w.note, w.one_thing, w.body, w.line, w.session].join("\u0001")} action={saveWeek} submit="Save this week">
+                {/* After a swap or a newly loaded file, each form shows what is saved. After her own save it stays as she left it. */}
+                <DeskForm
+                  action={saveWeek}
+                  submit="Save this week"
+                  saved={{ title: w.title ?? "", note: w.note ?? "", one_thing: w.one_thing ?? "", question: w.body, line: w.line ?? "", session: w.session ?? "" }}
+                >
                   <input type="hidden" name="week_of" value={w.week_of} />
                   <label className="field">
                     <span>Title</span>

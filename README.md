@@ -234,8 +234,9 @@ line to carry. It is one row for each week in `weekly_questions`, the table that
 (`.env.example` has the one line command; the whole year is about 16 KB that way), or in pieces as `WEEKLY_NOTES_1`,
 `WEEKLY_NOTES_2` and so on, each holding the sheet's first row and some of its weeks. The next production deploy brings it
 in (`src/lib/setup/weekly-import.ts`), once for each version of the file, and logs counts and dates only. Loading never
-undoes Leah's work: a week she changed in her Desk is left exactly as it is, and a question she posted herself for a week
-before the notes arrived stays and gains its note. (The three launch questions came with the program and are the same in
+undoes Leah's work: a week she changed in her Desk is left exactly as it is, and a question she posted or reworded on its
+own always stays hers, while the rest of that week follows the file (the two have their own marks, `edited_at` and
+`question_edited_at`). (The three launch questions came with the program and are the same in
 her file, so each of those weeks keeps one row and one question.) A version is told by its weeks, not its bytes, so the
 same sheet is the same file however it was saved or cut into pieces. What the deploy last loaded is remembered apart from
 what Leah last loaded at her Desk: the settings in Vercel stay the same from one deploy to the next, and they never put an

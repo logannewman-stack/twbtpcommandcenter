@@ -22,7 +22,7 @@ export type WeeklyImport = {
   filled: number;
   /** Weeks Leah changed by hand in Leah's Desk: left exactly as she has them. */
   kept: number;
-  /** Questions Leah posted herself for a week before the notes arrived, kept in place of the file's. */
+  /** Questions Leah posted herself, kept in place of the file's. */
   questionsKept: number;
   unreadable: number;
   /** Session weeks named in the file, how many of them the calendar agrees with, and other gatherings kept as written. */
@@ -95,7 +95,7 @@ function markOf(weeks: WeekWords[]): string {
  * Returns null when this version was already loaded.
  *
  * It never undoes Leah's own work: a week she changed in Leah's Desk is left exactly as it is, and
- * a question she posted herself for a week before the notes arrived stays in place of the file's.
+ * a question she posted herself stays in place of the file's while the rest of that week comes in.
  * There is one row for each week, so a question that is already at the Table is never posted a
  * second time.
  *
@@ -147,8 +147,9 @@ export async function importWeeklyNotes(sql: Sql, text: string, opts: { from?: W
   const months = await sql<{ session_at: Date }[]>`select session_at from months order by month`;
   const here = new Map(
     (
-      await sql<{ week_of: string; body: string; title: string | null; edited: boolean }[]>`
-        select to_char(week_of, 'YYYY-MM-DD') as week_of, body, title, edited_at is not null as edited from weekly_questions`
+      await sql<{ week_of: string; body: string; edited: boolean; asked: boolean }[]>`
+        select to_char(week_of, 'YYYY-MM-DD') as week_of, body, edited_at is not null as edited, question_edited_at is not null as asked
+        from weekly_questions`
     ).map((r) => [r.week_of, r]),
   );
 
@@ -165,14 +166,14 @@ export async function importWeeklyNotes(sql: Sql, text: string, opts: { from?: W
     }
 
     const was = here.get(w.weekOf);
-    if (was?.edited && was.title !== null) {
+    if (was?.edited) {
       result.kept++;
       continue;
     }
-    // A question Leah posted herself for this week, before the notes arrived, is her own: it stays.
-    // One that came with the program (nobody wrote it at her Desk) follows her file, on the first
-    // load as on every later one.
-    const question = was?.edited && was.title === null && was.body.trim() && was.body.trim() !== w.question ? was.body : w.question;
+    // A question Leah posted herself for this week is her own: it stays, and the rest of the week
+    // still follows her file. One that came with the program (nobody wrote it at her Desk) follows
+    // the file too, on the first load as on every later one.
+    const question = was?.asked && was.body.trim() && was.body.trim() !== w.question ? was.body : w.question;
     if (question !== w.question) result.questionsKept++;
     await sql`
       insert into weekly_questions (week_of, body, title, note, one_thing, line, session, month, theme, season, book, blueprint_pages, updated_at)
@@ -204,7 +205,7 @@ export function describeWeeklyImport(r: WeeklyImport): string {
     `Weekly notes: ${r.weeks} weeks, ${day(r.first)} through ${day(r.last)}.`,
     `${r.added} added, ${r.filled} filled in where a week was already here, ${r.kept} left as Leah edited them.`,
   ];
-  if (r.questionsKept) parts.push(`${r.questionsKept} ${r.questionsKept === 1 ? "week keeps" : "weeks keep"} a question Leah posted herself before the notes arrived.`);
+  if (r.questionsKept) parts.push(`${r.questionsKept} ${r.questionsKept === 1 ? "week keeps" : "weeks keep"} a question Leah posted herself.`);
   if (r.unreadable) parts.push(`${r.unreadable} ${r.unreadable === 1 ? "row" : "rows"} could not be read.`);
   parts.push(
     `Session weeks: ${r.sessionsMatched} of ${r.sessionWeeks} match the calendar${r.otherGatherings ? `, and ${r.otherGatherings} other ${r.otherGatherings === 1 ? "gathering is" : "gatherings are"} kept as written` : ""}.`,

@@ -11,7 +11,7 @@
   --ivory: #fbf8f2;
   --paper: #fffefb;
   --gold: #a8875a;
-  --gold-dark: #8a6a3d;
+  --gold-dark: #7a5c31; /* small gold words: at least 4.5 to 1 on white, ivory, cream and pale gold */
   --gold-light: #d9bd86;
   --gold-pale: #efe3cc;
   --line: #e6dac4;
@@ -402,7 +402,8 @@ p:last-child {
 @media (min-width: 960px) {
   .shell {
     display: grid;
-    grid-template-columns: var(--side) 1fr;
+    /* minmax: a wide row inside a page scrolls or wraps there, and never widens the page itself. */
+    grid-template-columns: var(--side) minmax(0, 1fr);
   }
   .side {
     display: flex;
@@ -2036,7 +2037,7 @@ legend {
   justify-content: center;
   font: 600 9px/1 var(--sans);
   background: #f1ead9;
-  color: #8b8f97;
+  color: var(--muted);
 }
 @media (min-width: 700px) {
   .tile-map .s {
@@ -4320,6 +4321,12 @@ button.step:hover .step-go {
   line-height: 1.1;
   max-height: 150px;
 }
+@media (min-width: 960px) {
+  .spine {
+    flex-basis: 0;
+    min-width: 0;
+  }
+}
 .spine-author {
   font: 500 10px/1.25 var(--sans);
   text-align: center;
@@ -4834,7 +4841,22 @@ details.card.disclosure > summary strong {
   transform: translateX(3px);
 }
 
-@media (min-width: 1100px) {
+/* A tablet or a laptop beside the menu: three across, two lines each, with every label showing. */
+@media (min-width: 700px) {
+  .pr-row {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+    padding: 18px 48px 18px 22px;
+  }
+  .pr-who {
+    grid-column: auto;
+    padding-right: 0;
+  }
+  .pr-cell:nth-of-type(4) {
+    grid-column: auto;
+  }
+}
+/* One line each, once there is room for all of it beside the menu. */
+@media (min-width: 1520px) {
   .pr-head,
   .pr-row {
     grid-template-columns: minmax(200px, 1.5fr) 128px 128px 236px minmax(140px, 1fr) 112px 18px;

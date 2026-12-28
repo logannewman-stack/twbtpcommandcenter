@@ -24,14 +24,14 @@ async function putWeek(week: string, w: Words) {
     insert into weekly_questions (week_of, body, title, note, one_thing, line, session, book, blueprint_pages)
     values (${week}, ${w.question}, ${w.title}, ${w.note}, ${w.one}, ${w.line}, ${w.session ?? null}, 'A Made Up Book', 'Made Up Pages')
     on conflict (week_of) do update set body = excluded.body, title = excluded.title, note = excluded.note, one_thing = excluded.one_thing,
-      line = excluded.line, session = excluded.session, book = excluded.book, blueprint_pages = excluded.blueprint_pages, edited_at = null`;
+      line = excluded.line, session = excluded.session, book = excluded.book, blueprint_pages = excluded.blueprint_pages, edited_at = null, question_edited_at = null`;
 }
 
 /** Put back whatever these tests touched: their own weeks go, and a week that was here before keeps only its question. */
 async function tidy() {
   await db`delete from weekly_questions where title like ${TEST_WEEK_TITLE + "%"} and body like 'A made up question%'`;
   await db`update weekly_questions set title = null, note = null, one_thing = null, line = null, session = null, month = null, theme = null, season = null,
-             book = null, blueprint_pages = null, edited_at = null where title like ${TEST_WEEK_TITLE + "%"}`;
+             book = null, blueprint_pages = null, edited_at = null, question_edited_at = null where title like ${TEST_WEEK_TITLE + "%"}`;
   await db`delete from settings where key = ${WEEKLY_NOTES_SETTING}`;
 }
 test.beforeAll(async () => {
@@ -45,7 +45,7 @@ test("the deploy loads Leah's file of weekly notes once, never posts a question 
   const [launch] = await db<{ body: string }[]>`select body from weekly_questions where week_of = '2027-01-11'`;
   expect(launch.body).toBeTruthy();
   // Leah posted this week's question herself, at her Desk, before her notes arrived.
-  await db`update weekly_questions set edited_at = now() where week_of = '2027-01-11'`;
+  await db`update weekly_questions set question_edited_at = now() where week_of = '2027-01-11'`;
 
   const first = await importWeeklyNotes(db, SAMPLE_WEEKLY_NOTES);
   expect(first).toMatchObject({ weeks: 4, first: "2027-01-11", last: "2027-09-20", added: 3, filled: 1, kept: 0, questionsKept: 1, unreadable: 0, sessionWeeks: 2, sessionsMatched: 2, otherGatherings: 1 });
@@ -68,20 +68,24 @@ test("the deploy loads Leah's file of weekly notes once, never posts a question 
   // Leah changes a week by hand. A new version of the file then leaves that week exactly as she has it.
   await db`update weekly_questions set title = ${TEST_WEEK_TITLE + ": changed by hand"}, edited_at = now() where week_of = '2027-03-01'`;
   const again = await importWeeklyNotes(db, SAMPLE_WEEKLY_NOTES.replace("Another made up line.", "A newer made up line.").replace("A third made up line.", "A newer third line."));
-  expect(again).toMatchObject({ weeks: 4, added: 0, filled: 2, kept: 2 });
+  expect(again).toMatchObject({ weeks: 4, added: 0, filled: 3, kept: 1, questionsKept: 1 });
   const [byHand] = await db<{ title: string; line: string }[]>`select title, line from weekly_questions where week_of = '2027-03-01'`;
   expect(byHand).toEqual({ title: `${TEST_WEEK_TITLE}: changed by hand`, line: "Another made up line." });
-  // The question she posted herself is still the one at the Table, on this load as on the first.
+  // The question she posted herself is still the one at the Table, on this load as on the first,
+  // and the rest of that week follows the newer file.
   const [posted] = await db<{ body: string }[]>`select body from weekly_questions where week_of = '2027-01-11'`;
   expect(posted.body).toBe(launch.body);
   const [refreshed] = await db<{ line: string }[]>`select line from weekly_questions where week_of = '2027-03-22'`;
   expect(refreshed.line).toBe("A newer third line.");
+  await importWeeklyNotes(db, SAMPLE_WEEKLY_NOTES.replace("A made up note, with a comma in it.", "A made up note, corrected."), { from: "desk" });
+  const [corrected] = await db<{ body: string; note: string }[]>`select body, note from weekly_questions where week_of = '2027-01-11'`;
+  expect(corrected).toEqual({ body: launch.body, note: "A made up note, corrected." });
 
   // Leah loads a newer file at her Desk. The deploys after it still carry the older file in Vercel's
   // settings, and they leave hers alone, however many times they run.
   const older = SAMPLE_WEEKLY_NOTES.replace("Another made up line.", "A newer made up line.").replace("A third made up line.", "A newer third line.");
   const hers = older.replace("A newer third line.", "A line from the file Leah loaded herself.");
-  expect(await importWeeklyNotes(db, hers, { from: "desk" })).toMatchObject({ weeks: 4, filled: 2, kept: 2 });
+  expect(await importWeeklyNotes(db, hers, { from: "desk" })).toMatchObject({ weeks: 4, filled: 3, kept: 1, questionsKept: 1 });
   expect(await importWeeklyNotes(db, older)).toBeNull();
   expect(await importWeeklyNotes(db, older)).toBeNull();
   const [stillHers] = await db<{ line: string }[]>`select line from weekly_questions where week_of = '2027-03-22'`;
@@ -90,12 +94,12 @@ test("the deploy loads Leah's file of weekly notes once, never posts a question 
   // endings) or put in Vercel, loaded once is loaded.
   expect(await importWeeklyNotes(db, `\uFEFF${hers.replace(/\r\n/g, "\n")}\n`, { from: "desk" })).toBeNull();
   expect(await importWeeklyNotes(db, hers)).toBeNull();
-  expect(await importWeeklyNotes(db, older, { from: "desk" })).toMatchObject({ weeks: 4, filled: 2, kept: 2 });
+  expect(await importWeeklyNotes(db, older, { from: "desk" })).toMatchObject({ weeks: 4, filled: 3, kept: 1, questionsKept: 1 });
   expect(await importWeeklyNotes(db, hers)).toBeNull();
   const [olderAgain] = await db<{ line: string }[]>`select line from weekly_questions where week_of = '2027-03-22'`;
   expect(olderAgain.line).toBe("A newer third line.");
   // A file the deploy has never seen is a new version, and loads.
-  expect(await importWeeklyNotes(db, older.replace("A newer third line.", "A third line from a new deploy."))).toMatchObject({ weeks: 4, filled: 2, kept: 2 });
+  expect(await importWeeklyNotes(db, older.replace("A newer third line.", "A third line from a new deploy."))).toMatchObject({ weeks: 4, filled: 3, kept: 1, questionsKept: 1 });
 
   // The record a deploy left before the two were kept apart (a mark of the text itself) still
   // counts: the next deploy does not load the year again, and neither does Leah's Desk after it.
@@ -281,6 +285,14 @@ test("Leah changes a week and swaps two from her Desk, and the women see it at o
     select title, line, body, edited_at is not null as edited from weekly_questions where week_of = ${week}`;
   expect(saved).toEqual({ title: `${TEST_WEEK_TITLE}: Leah changed it`, line: "A made up line Leah changed.", body: now.question, edited: true });
   await expect(mine.getByText("Changed by hand")).toBeVisible();
+  // She keeps her place: the form says it is saved, and her cursor is where she left it.
+  await expect(mine.locator("[role=status]")).toContainText("Saved. It is on Welcome and at the Table now.");
+  await mine.getByLabel("Your line").fill("A made up line Leah changed again.");
+  await mine.getByLabel("Your line").press("Enter");
+  await expect.poll(async () => (await db<{ line: string }[]>`select line from weekly_questions where week_of = ${week}`)[0].line).toBe("A made up line Leah changed again.");
+  await expect(mine.getByRole("button", { name: "Save this week" })).toBeEnabled();
+  await expect(mine.getByLabel("Your line")).toBeFocused();
+  await expect(mine.getByLabel("Your line")).toHaveValue("A made up line Leah changed again.");
 
   // A week needs its title, note and question.
   await mine.getByLabel("Question for the Table").fill(" ");
@@ -336,6 +348,20 @@ test("Leah changes a week and swaps two from her Desk, and the women see it at o
   await loader.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("just some words\nand more words") });
   await loader.getByRole("button", { name: "Load the file" }).click();
   await expect(loader.locator("[role=alert]")).toContainText("Nothing could be read from that file.");
+
+  // Rewording only a question, from the main Desk, marks the question as hers and not the whole week.
+  await page.goto("/lounge/desk");
+  await page.locator("summary", { hasText: /question/i }).first().click();
+  const ask = page.locator("form", { has: page.getByRole("button", { name: "Post the question" }) });
+  await ask.locator('input[name="week_of"]').fill("2027-03-22");
+  await ask.locator('[name="question"]').fill("A made up question Leah reworded?");
+  await ask.getByRole("button", { name: "Post the question" }).click();
+  await expect(page.locator(".toaster")).toContainText("Posted at the Table.");
+  const [reworded] = await db<{ body: string; week: boolean; question: boolean }[]>`
+    select body, edited_at is not null as week, question_edited_at is not null as question from weekly_questions where week_of = '2027-03-22'`;
+  expect(reworded).toEqual({ body: "A made up question Leah reworded?", week: false, question: true });
+  await page.goto("/lounge/desk/weeks");
+  await expect(page.locator("#week-2027-03-22").getByText("Your own question")).toBeVisible();
 
   // A woman sees the swapped week on Welcome and its question at the Table.
   await page.context().clearCookies();

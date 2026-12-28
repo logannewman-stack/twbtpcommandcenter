@@ -53,6 +53,30 @@ test("every room opens at 390px and follows the copy rules", async ({ page }) =>
   }
 });
 
+test("on a tablet and a laptop no page is wider than the window, and each has one heading", async ({ browser }) => {
+  const [post] = await db<{ id: string }[]>`select id from posts where room = 'ask' and not hidden and not anonymous limit 1`;
+  const rounds: [string, string[]][] = [
+    [JENNA, ["", "/library", "/blueprint", "/year", "/table", `/table/post/${post.id}`, "/wall", "/book-club", "/meet", "/me", "/weeks"]],
+    [LEAH, ["/desk", "/desk/women", "/desk/weeks", "/desk/people", "/desk/courses", "/rooms", "/private"]],
+  ];
+  await Promise.all(
+    rounds.map(async ([who, pages]) => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await signIn(page, who);
+      for (const path of pages) {
+        await page.goto(`/lounge${path}`);
+        await expect(page.locator("h1"), `${path} has one heading`).toHaveCount(1);
+        for (const width of [1280, 1100, 960, 768]) {
+          await page.setViewportSize({ width, height: 900 });
+          const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(extra, `${path} scrolls sideways at ${width}`).toBeLessThanOrEqual(1);
+        }
+      }
+      await page.close();
+    }),
+  );
+});
+
 test("an anonymous post never reaches another woman's browser with a name", async ({ page }) => {
   const [post] = await db<{ id: string; first_name: string; last_name: string }[]>`
     select p.id, m.first_name, m.last_name from posts p join members m on m.id = p.member_id where p.anonymous limit 1`;

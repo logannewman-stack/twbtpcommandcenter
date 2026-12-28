@@ -1,12 +1,19 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { DeskState } from "@/app/actions/desk";
 import { toast } from "@/components/Toaster";
+
+/** The words of a form's fields as they are kept: one kind of line break, no spaces around them. */
+const kept = (v: unknown) => String(v ?? "").replace(/\r\n?/g, "\n").trim();
 
 /**
  * A form for Leah's Desk. Submits without React's automatic reset, so nothing she typed is lost
  * when we ask her to fix something. Clears itself after a successful save when `clearOnSave` is set.
+ *
+ * Give it `saved` (field name to saved words) when something other than this form can change what is
+ * saved. If that happens the fields are filled in again, so a later save here can't put old words
+ * back. Her own save changes nothing on the page: she keeps her place, and the line that says so.
  */
 export function DeskForm({
   action,
@@ -15,6 +22,7 @@ export function DeskForm({
   clearOnSave = false,
   className = "stack-sm",
   confirmText,
+  saved,
 }: {
   action: (prev: DeskState, form: FormData) => Promise<DeskState>;
   submit: string;
@@ -22,8 +30,24 @@ export function DeskForm({
   clearOnSave?: boolean;
   className?: string;
   confirmText?: string;
+  saved?: Record<string, string>;
 }) {
   const ref = useRef<HTMLFormElement>(null);
+  const words = saved ? JSON.stringify(saved) : null;
+  const shown = useRef(words);
+  const sent = useRef<FormData | null>(null);
+  useEffect(() => {
+    if (words === null || words === shown.current) return;
+    shown.current = words;
+    const now = Object.entries(JSON.parse(words) as Record<string, string>);
+    const mine = sent.current;
+    sent.current = null;
+    if (mine && now.every(([name, value]) => kept(mine.get(name)) === kept(value))) return;
+    for (const [name, value] of now) {
+      const field = ref.current?.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = value;
+    }
+  }, [words]);
   const [state, dispatch, pending] = useActionState<DeskState, FormData>(async (prev, form) => {
     const result = await action(prev, form);
     if (result.ok && clearOnSave) ref.current?.reset();
@@ -39,6 +63,7 @@ export function DeskForm({
         e.preventDefault();
         if (confirmText && !confirm(confirmText)) return;
         const data = new FormData(e.currentTarget);
+        sent.current = data;
         start(() => dispatch(data));
       }}
     >

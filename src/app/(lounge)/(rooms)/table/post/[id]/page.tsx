@@ -28,6 +28,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
         <Icon name="arrow" className="flip" />
         Back to {post.roomName}
       </Link>
+      <h1 className="sr-only">
+        A post from {post.authorLabel} in {post.roomName}
+      </h1>
       <PostCard post={post} now={today} tz={me.time_zone} readOnly={!writable} full />
       <section aria-labelledby="replies" className="stack-sm replies">
         <h2 className="section-title" id="replies">

@@ -123,7 +123,7 @@ export default async function BookClubPage() {
         <p className="label" id="shelf">
           The 2027 shelf
         </p>
-        <ol className="shelf">
+        <ol className="shelf" tabIndex={0} aria-labelledby="shelf">
           {months.map((x) => (
             <li key={x.month} className="spine" data-tone={x.month % 4} aria-current={x.month === month ? "date" : undefined}>
               <span className="spine-month">{MONTH_NAMES[x.month - 1].slice(0, 3)}</span>

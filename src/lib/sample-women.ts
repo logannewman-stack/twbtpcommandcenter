@@ -305,7 +305,7 @@ export async function fillSampleWomen(sql: Sql, opts: { files: boolean }): Promi
       insert into weekly_questions (week_of, body, title, note, one_thing, line, month)
       values (${w.week}, ${w.question}, ${w.title}, ${w.note}, ${w.one}, ${w.line}, 2)
       on conflict (week_of) do update set title = excluded.title, note = excluded.note, one_thing = excluded.one_thing, line = excluded.line, month = excluded.month
-      where weekly_questions.title is null and weekly_questions.edited_at is null`;
+      where weekly_questions.title is null and weekly_questions.edited_at is null and weekly_questions.question_edited_at is null`;
   }
   // A stand in join link, only where Leah hasn't set her own.
   await sql`update settings set value = ${sql.json(SAMPLE_JOIN_LINK)} where key = 'default_join_link' and value = ${sql.json("")}`;

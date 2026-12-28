@@ -94,10 +94,10 @@ export default async function LoungeLayout({ children }: { children: React.React
           </Link>
           <Link
             href={isClient ? "/account" : "/me"}
-            aria-label={isClient ? "Your account" : "Get to Know Me and settings"}
-            style={{ display: "inline-flex", minHeight: 44, alignItems: "center" }}
+            style={{ display: "inline-flex", minHeight: 44, alignItems: "center", textDecoration: "none" }}
           >
             <Avatar initials={initials(me)} photoUrl={photo} size="sm" tone="gold" />
+            <span className="sr-only">{isClient ? "Your account" : "Get to Know Me and settings"}</span>
           </Link>
         </header>
         <main id="main" className="main" tabIndex={-1}>

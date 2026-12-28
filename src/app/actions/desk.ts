@@ -126,9 +126,10 @@ export async function postWeeklyQuestion(_prev: DeskState, form: FormData): Prom
   if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return { error: "Choose a week." };
   const monday = mondayOf(new Date(`${week}T12:00:00Z`), "UTC");
   // Marked as hers, so loading her file of weekly notes again never puts the old question back.
+  // Only the question: a corrected note for the same week still comes in with the file.
   await sql`
-    insert into weekly_questions (week_of, body, edited_at) values (${monday}, ${body.data}, now())
-    on conflict (week_of) do update set body = excluded.body, edited_at = now(), updated_at = now()`;
+    insert into weekly_questions (week_of, body, question_edited_at) values (${monday}, ${body.data}, now())
+    on conflict (week_of) do update set body = excluded.body, question_edited_at = now(), updated_at = now()`;
   revalidateAll();
   return { ok: true, message: "Posted at the Table." };
 }
